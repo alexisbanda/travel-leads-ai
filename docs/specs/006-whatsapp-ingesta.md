@@ -207,10 +207,10 @@ Cambios en `Lead` y `Attribution`:
               "display_phone_number": "15550000000",
               "phone_number_id": "123456789012345"
             },
-            "contacts": [{ "profile": { "name": "Viajera Prueba" }, "wa_id": "15550001111" }],
+            "contacts": [{ "profile": { "name": "Viajera Prueba" }, "wa_id": "12025550123" }],
             "messages": [
               {
-                "from": "15550001111",
+                "from": "12025550123",
                 "id": "wamid.TEST0001",
                 "timestamp": "1795000000",
                 "type": "text",

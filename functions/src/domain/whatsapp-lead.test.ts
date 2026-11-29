@@ -37,8 +37,7 @@ const ctx: WhatsappLeadContext = {
   },
 };
 
-// Los dos mensajes de functions/test/fixtures/whatsapp-cloud-delivery-inbound.json, con el
-// wa_id sustituido por WA_ID: el del fixture (15550001111) no es válido para libphonenumber.
+// Los dos mensajes de functions/test/fixtures/whatsapp-cloud-delivery-inbound.json.
 const fixtureText: WhatsappInboundEvent = {
   kind: "inbound",
   messageId: "wamid.TEST0001",

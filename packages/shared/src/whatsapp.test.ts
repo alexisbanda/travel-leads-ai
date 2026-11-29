@@ -18,7 +18,7 @@ import {
 const inbound: WhatsappInboundEvent = {
   kind: "inbound",
   messageId: "wamid.TEST0001",
-  from: "15550001111",
+  from: "12025550123",
   timestamp: new Date("2026-11-20T10:00:00Z"),
   type: "text",
   text: "Hola [GAL-01]",
@@ -62,7 +62,7 @@ describe("WhatsappEvent", () => {
 
   it("exige Date en timestamp y rechaza campos de otro kind", () => {
     expect(WhatsappEvent.safeParse({ ...inbound, timestamp: "1795000000" }).success).toBe(false);
-    expect(WhatsappEvent.safeParse({ ...status, from: "15550001111" }).success).toBe(false);
+    expect(WhatsappEvent.safeParse({ ...status, from: "12025550123" }).success).toBe(false);
   });
 });
 
