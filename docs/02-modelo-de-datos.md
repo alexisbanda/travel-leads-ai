@@ -111,16 +111,16 @@ Cada transición crea un documento en `leads/{id}/events` con `{type, from, to, 
 
 Resumen de la conversación de WhatsApp (`LeadMessage`, [spec 006](specs/006-whatsapp-ingesta.md)). El ID del documento es el `wamid` pasado por `whatsappDocId` (cada `/` se sustituye por `_`). Un documento que ya existe no se toca. **Contiene datos personales** (texto del viajero): `eraseLead` lo borra con el lead (doc 08).
 
-| Campo                 | Tipo               | Notas                                                                                                                                              |
-| --------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `messageId`           | string             | `wamid` original del BSP                                                                                                                           |
-| `direction`           | enum               | `in` (escribe el viajero) · `out` (envía el motor o la agencia)                                                                                    |
-| `author`              | enum               | `traveler` · `automation` · `agent_draft` · `agent_approved` · `human`. `traveler` solo en `in`                                                    |
-| `type`                | enum               | `text` · `image` · `audio` · `video` · `document` · `location` · `button` · `interactive` · `other` · `template`                                   |
-| `text`                | string?            | Solo en `text`, `button` o `interactive`, recortado a 1 000 caracteres. No se guardan medios, ubicaciones ni contactos compartidos: solo el `type` |
-| `templateName`        | string?            | Solo (y siempre) en `template`: las plantillas guardan su nombre, no el texto                                                                      |
-| `at`                  | timestamp          | Hora del BSP, no la de proceso. La conversación se ordena por `at`                                                                                 |
-| `status` / `statusAt` | enum? / timestamp? | Solo en `out`: `sent` · `delivered` · `read` · `failed`                                                                                            |
+| Campo                 | Tipo               | Notas                                                                                                                                                                                                   |
+| --------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `messageId`           | string             | `wamid` original del BSP                                                                                                                                                                                |
+| `direction`           | enum               | `in` (escribe el viajero) · `out` (envía el motor o la agencia)                                                                                                                                         |
+| `author`              | enum               | `traveler` · `automation` · `agent_draft` · `agent_approved` · `human`. `traveler` solo en `in`                                                                                                         |
+| `type`                | enum               | `text` · `image` · `audio` · `video` · `document` · `location` · `button` · `interactive` · `other` · `template`                                                                                        |
+| `text`                | string?            | Solo en `text`, `button` o `interactive`, recortado a 1 000 caracteres. No se guardan medios, ubicaciones ni contactos compartidos: solo el `type`                                                      |
+| `templateName`        | string?            | Solo (y siempre) en `template`: las plantillas guardan su nombre, no el texto                                                                                                                           |
+| `at`                  | timestamp          | Hora del BSP, no la de proceso. La conversación se ordena por `at`                                                                                                                                      |
+| `status` / `statusAt` | enum? / timestamp? | Solo en `out`: `sent` · `delivered` · `read` · `failed`. Solo avanza (`sent < delivered < read`); `failed` es terminal y no llega tras `read`. `statusAt` es la hora del BSP del último estado aplicado |
 
 ## `waOutbound/{messageId}`
 
