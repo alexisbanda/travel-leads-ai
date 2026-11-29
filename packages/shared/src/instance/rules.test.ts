@@ -138,6 +138,7 @@ function live(status: "pilot" | "active" | "paused"): InstanceConfig {
   instance = withValue(instance, "channels.web.recaptchaSiteKey", "fake-recaptcha-site-key-0000");
   instance = withValue(instance, "channels.web.firebaseApiKey", "AIzaFAKE-test-api-key");
   instance = withValue(instance, "channels.web.firebaseAppId", "1:123456789:web:abc123");
+  instance = withValue(instance, "channels.whatsapp.cloudApi.phoneNumberId", "123456789012345");
   return InstanceConfig.parse(instance);
 }
 

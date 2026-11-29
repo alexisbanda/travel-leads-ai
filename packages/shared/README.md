@@ -13,6 +13,7 @@ Tipos y esquemas **Zod** compartidos entre landings, functions y el servidor MCP
 ```
 packages/shared/src/
 ├── lead.ts          # LeadSchema, LeadStatus, LeadSource
+├── whatsapp.ts      # WhatsappEvent, WhatsappInboxDoc (inbox/wa_*) y whatsappInboxId (spec 006)
 ├── attribution.ts   # UTMs, fbclid, gclid, event_id
 ├── consent.ts       # Consentimiento RGPD
 ├── catalog.ts       # Tour, Departure, PriceGuidance

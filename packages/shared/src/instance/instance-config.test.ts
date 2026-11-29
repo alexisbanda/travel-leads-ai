@@ -58,7 +58,11 @@ const REQUIRED_OUTSIDE_DRAFT = [
   "channels.web.recaptchaSiteKey",
   "channels.web.firebaseApiKey",
   "channels.web.firebaseAppId",
+  "channels.whatsapp.cloudApi.phoneNumberId",
 ];
+
+/** ID ficticio de número de la Cloud API (solo dígitos). */
+const FAKE_PHONE_NUMBER_ID = "123456789012345";
 
 /** Claves públicas ficticias de la app web de Firebase. */
 const FAKE_WEB = {
@@ -75,6 +79,7 @@ function pilotReady(): unknown {
   raw = withValue(raw, "partner.legalName", "Socio Ficticio");
   raw = withValue(raw, "channels.whatsapp.number", FAKE_E164);
   raw = withValue(raw, "commission.rate", 0.1);
+  raw = withValue(raw, "channels.whatsapp.cloudApi.phoneNumberId", FAKE_PHONE_NUMBER_ID);
   for (const [path, value] of Object.entries(FAKE_WEB)) raw = withValue(raw, path, value);
   return raw;
 }
@@ -83,6 +88,8 @@ const SECRET_FIELDS = [
   "agency.notify.target",
   "channels.crm.tokenSecret",
   "channels.whatsapp.webhookSecret",
+  "channels.whatsapp.cloudApi.accessTokenSecret",
+  "channels.whatsapp.cloudApi.verifyTokenSecret",
   "channels.meta.capiTokenSecret",
   "channels.meta.pageTokenSecret",
   "channels.email.smtpSecret",
@@ -288,6 +295,73 @@ describe("InstanceConfig: campos obligatorios según status", () => {
       withValue(ecEs, "channels.whatsapp.number", "600 000 000"),
     );
     expect(issuePaths(result)).toEqual(["channels.whatsapp.number"]);
+  });
+});
+
+describe("InstanceConfig: channels.whatsapp.cloudApi", () => {
+  /** Copia de `base` sin `channels.whatsapp.cloudApi`. */
+  function withoutCloudApi(base: unknown): unknown {
+    const raw = structuredClone(base) as { channels: { whatsapp: Record<string, unknown> } };
+    delete raw.channels.whatsapp.cloudApi;
+    return raw;
+  }
+
+  it("los YAML del repositorio usan meta_cloud con cloudApi y el secreto de la app de Meta", () => {
+    for (const raw of [template, ecEs]) {
+      const data = InstanceConfig.parse(raw);
+      expect(data.channels.whatsapp.bsp).toBe("meta_cloud");
+      expect(data.channels.whatsapp.webhookSecret).toBe("secret:META_APP_SECRET");
+      expect(data.channels.whatsapp.cloudApi).toEqual({
+        phoneNumberId: "",
+        accessTokenSecret: "secret:WHATSAPP_ACCESS_TOKEN",
+        verifyTokenSecret: "secret:WHATSAPP_VERIFY_TOKEN",
+      });
+    }
+  });
+
+  it("acepta un cloudApi válido con phoneNumberId relleno", () => {
+    const raw = withValue(ecEs, "channels.whatsapp.cloudApi.phoneNumberId", FAKE_PHONE_NUMBER_ID);
+    expect(issuePaths(InstanceConfig.safeParse(raw))).toEqual([]);
+  });
+
+  it.each(["draft", "pilot"])("con meta_cloud y sin cloudApi falla en %s", (status) => {
+    const raw = withoutCloudApi(withValue(pilotReady(), "status", status));
+    const result = InstanceConfig.safeParse(raw);
+    expect(issuePaths(result)).toEqual(["channels.whatsapp.cloudApi"]);
+    expect(issuesAt(result, "channels.whatsapp.cloudApi")[0]?.message).toBe(
+      "obligatorio cuando channels.whatsapp.bsp es meta_cloud",
+    );
+  });
+
+  it.each(["respond_io", "360dialog", "other"])("con %s admite omitir cloudApi", (bsp) => {
+    const draft = withoutCloudApi(withValue(ecEs, "channels.whatsapp.bsp", bsp));
+    expect(issuePaths(InstanceConfig.safeParse(draft))).toEqual([]);
+    const pilot = withoutCloudApi(withValue(pilotReady(), "channels.whatsapp.bsp", bsp));
+    expect(issuePaths(InstanceConfig.safeParse(pilot))).toEqual([]);
+  });
+
+  it("con otro bsp no exige phoneNumberId fuera de draft", () => {
+    let raw = withValue(pilotReady(), "channels.whatsapp.bsp", "respond_io");
+    raw = withValue(raw, "channels.whatsapp.cloudApi.phoneNumberId", "");
+    expect(issuePaths(InstanceConfig.safeParse(raw))).toEqual([]);
+  });
+
+  it("phoneNumberId vacío vale en draft y falla fuera de draft", () => {
+    expect(issuePaths(InstanceConfig.safeParse(ecEs))).toEqual([]);
+    const path = "channels.whatsapp.cloudApi.phoneNumberId";
+    const result = InstanceConfig.safeParse(withValue(pilotReady(), path, ""));
+    expect(issuePaths(result)).toEqual([path]);
+    expect(issuesAt(result, path)[0]?.message).toBe("obligatorio cuando status no es draft");
+  });
+
+  it("rechaza un phoneNumberId que no son solo dígitos", () => {
+    const path = "channels.whatsapp.cloudApi.phoneNumberId";
+    expect(issuePaths(InstanceConfig.safeParse(withValue(ecEs, path, "12-345")))).toEqual([path]);
+  });
+
+  it("cloudApi no admite claves desconocidas", () => {
+    const raw = withValue(ecEs, "channels.whatsapp.cloudApi.wabaId", "1");
+    expect(issuePaths(InstanceConfig.safeParse(raw))).toEqual(["channels.whatsapp.cloudApi"]);
   });
 });
 
