@@ -222,3 +222,23 @@ export function whatsappInboxId(event: WhatsappEvent): string {
     ? `${WHATSAPP_INBOUND_INBOX_PREFIX}${id}`
     : `${WHATSAPP_STATUS_INBOX_PREFIX}${id}_${event.status}`;
 }
+
+/** Colección del índice de salientes de WhatsApp (spec 006, «Contratos»). */
+export const WHATSAPP_OUTBOUND_COLLECTION = "waOutbound";
+/** Vida del índice de salientes: `expiresAt` = `sentAt` + 30 días (TTL). */
+export const WHATSAPP_OUTBOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Documento `waOutbound/{whatsappDocId(messageId)}`: lead de un saliente que envió el
+ * motor, para resolver los eventos de estado (que solo traen el `wamid`). Se escribe en
+ * el mismo lote que el saliente en `messages/`. No guarda teléfonos ni texto.
+ */
+export const WhatsappOutboundIndex = z
+  .object({
+    leadId: Ulid,
+    sentAt: z.date(),
+    /** `sentAt` + `WHATSAPP_OUTBOUND_TTL_MS` (política TTL). */
+    expiresAt: z.date(),
+  })
+  .strict();
+export type WhatsappOutboundIndex = z.infer<typeof WhatsappOutboundIndex>;

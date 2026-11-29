@@ -14,6 +14,7 @@ catalog_tours/{tourId}
   departures/{departureId}
 agent_runs/{runId}          # trazas de ejecución de agentes (sin PII en claro)
 config/{docId}              # sla, agents, flags (pnpm instance:seed)
+waOutbound/{messageId}      # leadId de cada saliente de WhatsApp, TTL 30 días (WhatsappOutboundIndex, spec 006)
 inbox/{deliveryId}          # payloads crudos de webhooks, TTL 7 días (doc 03); estado de proceso: spec 004
 dedupe/{dedupeKey}          # índice para deduplicar personas en transacción (doc 03)
 mail/{mailId}               # emails pendientes para la extensión Trigger Email, TTL 7 días
@@ -119,6 +120,16 @@ Resumen de la conversación de WhatsApp (`LeadMessage`, [spec 006](specs/006-wha
 | `templateName`        | string?            | Solo (y siempre) en `template`: las plantillas guardan su nombre, no el texto                                                                      |
 | `at`                  | timestamp          | Hora del BSP, no la de proceso. La conversación se ordena por `at`                                                                                 |
 | `status` / `statusAt` | enum? / timestamp? | Solo en `out`: `sent` · `delivered` · `read` · `failed`                                                                                            |
+
+## `waOutbound/{messageId}`
+
+Índice de los mensajes de WhatsApp que envía el motor (`WhatsappOutboundIndex`, [spec 006](specs/006-whatsapp-ingesta.md)): permite encontrar el lead de un evento de estado, que solo trae el `wamid`. El ID del documento es el `wamid` pasado por `whatsappDocId`. Se escribe en el mismo lote que el saliente en `leads/{leadId}/messages/`. No guarda teléfonos ni texto.
+
+| Campo       | Tipo      | Notas                             |
+| ----------- | --------- | --------------------------------- |
+| `leadId`    | string    | ULID del lead                     |
+| `sentAt`    | timestamp | Momento del envío                 |
+| `expiresAt` | timestamp | `sentAt` + 30 días (política TTL) |
 
 ## `sales/{saleId}`
 

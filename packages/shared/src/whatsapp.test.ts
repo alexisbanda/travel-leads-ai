@@ -5,9 +5,12 @@ import {
   LeadMessage,
   WHATSAPP_INBOUND_INBOX_PREFIX,
   WHATSAPP_INBOX_PREFIX,
+  WHATSAPP_OUTBOUND_COLLECTION,
+  WHATSAPP_OUTBOUND_TTL_MS,
   WHATSAPP_STATUS_INBOX_PREFIX,
   WhatsappEvent,
   WhatsappInboxDoc,
+  WhatsappOutboundIndex,
   whatsappDocId,
   whatsappInboxId,
   type WhatsappInboundEvent,
@@ -201,5 +204,36 @@ describe("LeadMessage", () => {
     expect(paths({ ...inText, phone: "x" })).toEqual([""]);
     expect(paths({ ...inText, type: "sticker" })).toEqual(["type"]);
     expect(paths({ ...inText, at: "2026-11-20" })).toEqual(["at"]);
+  });
+});
+
+describe("WhatsappOutboundIndex", () => {
+  const sentAt = new Date("2026-11-01T10:00:00Z");
+  const valid = {
+    leadId: "01JD0000000000000000000000",
+    sentAt,
+    expiresAt: new Date(sentAt.getTime() + WHATSAPP_OUTBOUND_TTL_MS),
+  };
+
+  it("expone la colección waOutbound y un TTL de 30 días", () => {
+    expect(WHATSAPP_OUTBOUND_COLLECTION).toBe("waOutbound");
+    expect(WHATSAPP_OUTBOUND_TTL_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(valid.expiresAt.toISOString()).toBe("2026-12-01T10:00:00.000Z");
+  });
+
+  it("acepta leadId, sentAt y expiresAt", () => {
+    expect(WhatsappOutboundIndex.parse(valid)).toEqual(valid);
+  });
+
+  it("rechaza campos extra (sin teléfono ni texto)", () => {
+    expect(WhatsappOutboundIndex.safeParse({ ...valid, to: "12025550123" }).success).toBe(false);
+    expect(WhatsappOutboundIndex.safeParse({ ...valid, text: "hola" }).success).toBe(false);
+  });
+
+  it("exige un leadId ULID y fechas", () => {
+    expect(WhatsappOutboundIndex.safeParse({ ...valid, leadId: "L1" }).success).toBe(false);
+    expect(WhatsappOutboundIndex.safeParse({ ...valid, sentAt: "2026-11-01" }).success).toBe(false);
+    const { expiresAt: _omit, ...withoutExpiry } = valid;
+    expect(WhatsappOutboundIndex.safeParse(withoutExpiry).success).toBe(false);
   });
 });
