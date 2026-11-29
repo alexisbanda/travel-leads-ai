@@ -7,6 +7,7 @@ import {
   buildWhatsappLeadIngest,
   decideWhatsappEpisode,
   extractCampaignCode,
+  missingAttribution,
   nextLastInboundAt,
   whatsappAttribution,
   type WhatsappLeadContext,
@@ -305,5 +306,36 @@ describe("buildInboundLeadMessage", () => {
 
   it("no guarda texto en tipos sin contenido aunque el evento lo traiga", () => {
     expect(buildInboundLeadMessage({ ...fixtureImage, text: "x" }).text).toBeUndefined();
+  });
+});
+
+describe("missingAttribution", () => {
+  const ad = {
+    ctwaClid: "ctwa-test-0001",
+    metaAdId: "120000000000001",
+    firstTouchAt: NOW,
+    campaignCode: "GAL-01",
+  };
+
+  it("completa todo en un lead sin atribución (lo creó un mensaje sin referral)", () => {
+    expect(missingAttribution({}, ad)).toEqual(ad);
+    expect(missingAttribution(undefined, ad)).toEqual(ad);
+  });
+
+  it("no pisa nada ni mezcla anuncios", () => {
+    expect(missingAttribution(ad, { ...ad, ctwaClid: "otro", campaignCode: "OTRO" })).toEqual({});
+    expect(missingAttribution({ metaAdId: "000000000000200" }, ad)).toEqual({
+      campaignCode: "GAL-01",
+    });
+    expect(missingAttribution({ campaignCode: "GAL-02" }, ad)).toEqual({
+      ctwaClid: "ctwa-test-0001",
+      metaAdId: "120000000000001",
+      firstTouchAt: NOW,
+    });
+  });
+
+  it("sin referral no añade firstTouchAt", () => {
+    expect(missingAttribution({}, { firstTouchAt: NOW })).toEqual({});
+    expect(missingAttribution({}, {})).toEqual({});
   });
 });

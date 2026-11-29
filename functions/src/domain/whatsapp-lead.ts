@@ -83,6 +83,36 @@ export function nextLastInboundAt(current: Date | undefined, messageAt: Date): D
   return current !== undefined && current.getTime() >= messageAt.getTime() ? current : messageAt;
 }
 
+/**
+ * Atribución que un mensaje del mismo episodio (`append`) completa en el lead, sin pisar
+ * nada: `incoming` es la que tendría el lead si lo hubiera creado este mensaje.
+ *
+ * Varios mensajes de un remitente nuevo se procesan en paralelo y cualquiera puede crear el
+ * lead; si gana uno sin `referral` ni código (p. ej. una imagen), el mensaje del anuncio entra
+ * como `append` y su atribución se perdería. Por eso:
+ * - `ctwaClid`, `metaAdId` y `firstTouchAt` van juntos y solo si el lead no tiene ni
+ *   `ctwaClid` ni `metaAdId` (no se mezclan anuncios);
+ * - `campaignCode`, solo si el lead no tiene ninguno.
+ */
+export function missingAttribution(
+  current: Readonly<Record<string, unknown>> | undefined,
+  incoming: Attribution,
+): Partial<Attribution> {
+  const has = (key: keyof Attribution) => current?.[key] !== undefined && current[key] !== null;
+  const patch: Partial<Attribution> = {};
+  if (!has("ctwaClid") && !has("metaAdId")) {
+    if (incoming.ctwaClid !== undefined) patch.ctwaClid = incoming.ctwaClid;
+    if (incoming.metaAdId !== undefined) patch.metaAdId = incoming.metaAdId;
+    if (incoming.firstTouchAt !== undefined && (patch.ctwaClid ?? patch.metaAdId) !== undefined) {
+      patch.firstTouchAt = incoming.firstTouchAt;
+    }
+  }
+  if (!has("campaignCode") && incoming.campaignCode !== undefined) {
+    patch.campaignCode = incoming.campaignCode;
+  }
+  return patch;
+}
+
 /** Lo que la regla de episodio necesita saber del lead existente. */
 export interface ExistingWhatsappLead extends ExistingLeadSnapshot {
   lastInboundAt?: Date;

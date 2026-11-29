@@ -11,6 +11,7 @@ import {
 } from "./tasks/lead-task-functions.js";
 import { createOnLeadCreatedFunction } from "./triggers/on-lead-created.js";
 import { createProcessMetaInboxFunction } from "./triggers/process-meta-inbox.js";
+import { createProcessWhatsappInboxFunction } from "./triggers/process-whatsapp-inbox.js";
 import { createSlaWatchdogFunction } from "./triggers/sla-watchdog.js";
 
 // La región sale de la configuración resuelta de la instancia
@@ -26,6 +27,8 @@ export const ingestLandingLead = createIngestLandingLeadFunction(config);
 export const processMetaInbox = createProcessMetaInboxFunction(config);
 // Entregas de WhatsApp → `inbox/wa_*` (docs/specs/006-whatsapp-ingesta.md, sección 1).
 export const whatsappWebhook = createWhatsappWebhookFunction(config);
+// Mensajes entrantes de WhatsApp en `inbox/wa_in_*` → lead y `messages/` (spec 006, sección 2).
+export const processWhatsappInbox = createProcessWhatsappInboxFunction(config);
 
 // Orquestación tras crear un lead (docs/specs/003-on-lead-created.md). Los nombres de
 // las tareas son los de sus colas: deben coincidir con `LEAD_TASK_FUNCTIONS`.
