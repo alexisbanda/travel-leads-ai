@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import { resolveInstanceById } from "./cli.js";
 import {
   BRIEFS_DIR,
   checkLanguage,
+  defaultEvalInstance,
   evaluateLanding,
   hasClaudeCredentials,
   SKIPPED_MESSAGE,
@@ -107,7 +108,9 @@ describe("evals del generador de landings", () => {
     const configDir = mkdtempSync(join(tmpdir(), "tla-no-anthropic-"));
     try {
       const env = Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !key.startsWith("ANTHROPIC_")),
+        Object.entries(process.env).filter(
+          ([key]) => !key.startsWith("ANTHROPIC_") && key !== "INSTANCE",
+        ),
       );
       const result = spawnSync(
         join(PACKAGE_DIR, "node_modules", ".bin", "tsx"),
@@ -123,5 +126,61 @@ describe("evals del generador de landings", () => {
     } finally {
       rmSync(configDir, { recursive: true, force: true });
     }
+  });
+
+  it("con INSTANCE inválida, `evals` falla sin credenciales y no imprime skipped", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "tla-no-anthropic-"));
+    try {
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) => !key.startsWith("ANTHROPIC_") && key !== "INSTANCE",
+        ),
+      );
+      const result = spawnSync(
+        join(PACKAGE_DIR, "node_modules", ".bin", "tsx"),
+        ["src/landing-generate.evals.ts"],
+        {
+          cwd: PACKAGE_DIR,
+          encoding: "utf8",
+          env: { ...env, ANTHROPIC_CONFIG_DIR: configDir, INSTANCE: "no-existe" },
+        },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("no-existe");
+      expect(result.stdout).not.toContain(SKIPPED_MESSAGE);
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
+  });
+
+  it("defaultEvalInstance ignora carpetas que empiezan por `_` y las sin instance.yaml", () => {
+    const base = mkdtempSync(join(tmpdir(), "tla-instances-"));
+    try {
+      for (const name of ["_template", "_otra", "zz-yy", "aa-bb"]) {
+        mkdirSync(join(base, name));
+        writeFileSync(join(base, name, "instance.yaml"), "id: " + name + "\n");
+      }
+      mkdirSync(join(base, "bb-cc"));
+      expect(defaultEvalInstance(base)).toBe("aa-bb");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("defaultEvalInstance devuelve \"\" si solo hay carpetas con `_`", () => {
+    const base = mkdtempSync(join(tmpdir(), "tla-instances-only-template-"));
+    try {
+      mkdirSync(join(base, "_template"));
+      writeFileSync(join(base, "_template", "instance.yaml"), "id: _template\n");
+      expect(defaultEvalInstance(base)).toBe("");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("defaultEvalInstance con DEFAULT_INSTANCES_DIR real devuelve una instancia que no empieza por `_`", () => {
+    const instance = defaultEvalInstance(DEFAULT_INSTANCES_DIR);
+    expect(instance).not.toBe("");
+    expect(instance.startsWith("_")).toBe(false);
   });
 });

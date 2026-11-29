@@ -18,8 +18,10 @@ import { DEFAULT_INSTANCES_DIR, defaultPackRegistry, listInstanceDirs } from "./
  * `evals/landing-generate/`, escribiendo en un directorio temporal (nunca en
  * `instances/`). Sin credenciales, se salta y sale con 0.
  *
- * Instancia: `INSTANCE` o, si no se indica, la primera de `instances/`. Los
- * `segment` de los briefs deben existir en ella.
+ * Instancia: `INSTANCE` o, si no se indica, la primera de `instances/` cuyo
+ * nombre no empieza por `_` (se ignora `_template`). Se resuelve antes de
+ * comprobar credenciales, así que una instancia inválida falla también sin
+ * clave. Los `segment` de los briefs deben existir en ella.
  */
 
 export const BRIEFS_DIR = fileURLToPath(new URL("../evals/landing-generate", import.meta.url));
@@ -118,6 +120,16 @@ export function evaluateLanding(
   return failures;
 }
 
+/**
+ * Instancia por defecto para las evals: el basename de la primera entrada de
+ * `listInstanceDirs(instancesDir)` cuyo nombre no empieza por `_` (así se
+ * ignora `_template`), o `""` si no hay ninguna.
+ */
+export function defaultEvalInstance(instancesDir: string): string {
+  const dir = listInstanceDirs(instancesDir).find((path) => !basename(path).startsWith("_"));
+  return dir === undefined ? "" : basename(dir);
+}
+
 /** `true` si hay credenciales de Claude en el entorno o en un perfil de `ant auth login`. No imprime secretos. */
 export async function hasClaudeCredentials(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -133,16 +145,15 @@ export async function hasClaudeCredentials(
 }
 
 async function main(): Promise<number> {
-  if (!(await hasClaudeCredentials())) {
-    console.log(SKIPPED_MESSAGE);
-    return 0;
-  }
-  const instance =
-    process.env.INSTANCE ?? basename(listInstanceDirs(DEFAULT_INSTANCES_DIR)[0] ?? "");
+  const instance = process.env.INSTANCE ?? defaultEvalInstance(DEFAULT_INSTANCES_DIR);
   const resolved = resolveInstanceById(instance, DEFAULT_INSTANCES_DIR, defaultPackRegistry);
   if (!resolved.ok) {
     console.error(`evals: la instancia «${instance}» no se resuelve`);
     return 1;
+  }
+  if (!(await hasClaudeCredentials())) {
+    console.log(SKIPPED_MESSAGE);
+    return 0;
   }
   const model = new AnthropicLandingModel();
   const briefs = readdirSync(BRIEFS_DIR)
