@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url";
 import { deleteApp, initializeApp, type App } from "firebase-admin/app";
 import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { whatsappInboxId, type WhatsappInboundEvent } from "@tla/shared";
+import {
+  LEAD_MESSAGES_SUBCOLLECTION,
+  whatsappDocId,
+  whatsappInboxId,
+  type WhatsappInboundEvent,
+  type WhatsappStatusEvent,
+} from "@tla/shared";
 import type { WhatsappLeadSettings } from "../domain/whatsapp-lead.js";
 import { ulid } from "../domain/ulid.js";
 import { INBOX_COLLECTION, INBOX_TTL_MS } from "../http/meta-lead-webhook.js";
@@ -21,9 +27,15 @@ import {
 } from "../integrations/landing-lead-store.js";
 import type { EnqueueRequest } from "../integrations/task-queue.js";
 import { createWhatsappBspAdapter } from "../integrations/whatsapp/index.js";
+import { fakeLeadDoc } from "../tasks/fake-lead.js";
+import { createWhatsappWelcomeHandler } from "../tasks/handlers.js";
+import { createFirestoreLeadTaskStore } from "../tasks/lead-task-store.js";
 import { createOnLeadCreatedHandler } from "./on-lead-created.js";
 import { createFirestoreInboxErrorMarker } from "./process-meta-inbox.js";
-import { createProcessWhatsappInboxHandler } from "./process-whatsapp-inbox.js";
+import {
+  createApplyWhatsappStatus,
+  createProcessWhatsappInboxHandler,
+} from "./process-whatsapp-inbox.js";
 
 /**
  * Integración con el emulador de Firestore: `pnpm --filter functions test:emulator`.
@@ -51,13 +63,10 @@ const HOUR = 60 * 60 * 1000;
 const PARALLEL_TIMEOUT_MS = 30_000;
 const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-function fixture(): Buffer {
-  return readFileSync(
-    fileURLToPath(
-      new URL("../../test/fixtures/whatsapp-cloud-delivery-inbound.json", import.meta.url),
-    ),
-  );
+function fixture(name = "whatsapp-cloud-delivery-inbound.json"): Buffer {
+  return readFileSync(fileURLToPath(new URL(`../../test/fixtures/${name}`, import.meta.url)));
 }
+const STATUSES_FIXTURE = "whatsapp-cloud-delivery-statuses.json";
 
 const [TEXT, IMAGE] = createWhatsappBspAdapter("meta_cloud", { appSecret: APP_SECRET })
   .parseDelivery(JSON.parse(fixture().toString("utf8")))
@@ -90,6 +99,7 @@ describe.skipIf(EMULATOR_HOST === "")(
         newId: () => ulid(),
         now: () => NOW,
         runIngestTransaction: (request) => runIngestTransaction(db, request),
+        applyStatus: createApplyWhatsappStatus(() => db),
         markInboxError: createFirestoreInboxErrorMarker(() => db),
         log: silent,
       });
@@ -104,6 +114,39 @@ describe.skipIf(EMULATOR_HOST === "")(
       const response = await fetch(url, { method: "DELETE" });
       expect(response.ok).toBe(true);
     });
+
+    /** POST firmado a `whatsappWebhook` (handler de #53); devuelve el código HTTP. */
+    async function postSigned(body: Buffer): Promise<number> {
+      const webhook = createWhatsappWebhookHandler({
+        verifyToken: () => "token-de-prueba",
+        adapter: () => createWhatsappBspAdapter("meta_cloud", { appSecret: APP_SECRET }),
+        saveInboxIfAbsent: (id, doc) => saveWhatsappInboxIfAbsent(db, id, doc),
+        now: () => NOW,
+        log: silent,
+      });
+      let status = 0;
+      const res: WhatsappWebhookResponse = {
+        status(code) {
+          status = code;
+          return res;
+        },
+        set: () => res,
+        send: () => undefined,
+      };
+      await webhook(
+        {
+          method: "POST",
+          query: {},
+          rawBody: body,
+          headers: {
+            "x-hub-signature-256":
+              "sha256=" + createHmac("sha256", APP_SECRET).update(body).digest("hex"),
+          },
+        },
+        res,
+      );
+      return status;
+    }
 
     /** Guarda el evento como el webhook y devuelve lo que recibe el trigger. */
     async function deliver(event: WhatsappInboundEvent) {
@@ -296,36 +339,7 @@ describe.skipIf(EMULATOR_HOST === "")(
     it(
       "recorrido: POST firmado a whatsappWebhook → processWhatsappInbox → onLeadCreated encola tareas",
       async () => {
-        const webhook = createWhatsappWebhookHandler({
-          verifyToken: () => "token-de-prueba",
-          adapter: () => createWhatsappBspAdapter("meta_cloud", { appSecret: APP_SECRET }),
-          saveInboxIfAbsent: (id, doc) => saveWhatsappInboxIfAbsent(db, id, doc),
-          now: () => NOW,
-          log: silent,
-        });
-        const body = fixture();
-        let status = 0;
-        const res: WhatsappWebhookResponse = {
-          status(code) {
-            status = code;
-            return res;
-          },
-          set: () => res,
-          send: () => undefined,
-        };
-        await webhook(
-          {
-            method: "POST",
-            query: {},
-            rawBody: body,
-            headers: {
-              "x-hub-signature-256":
-                "sha256=" + createHmac("sha256", APP_SECRET).update(body).digest("hex"),
-            },
-          },
-          res,
-        );
-        expect(status).toBe(200);
+        expect(await postSigned(fixture())).toBe(200);
 
         // Firebase dispara `processWhatsappInbox` por cada documento escrito en `inbox/`.
         const inbox = await db.collection(INBOX_COLLECTION).get();
@@ -362,5 +376,140 @@ describe.skipIf(EMULATOR_HOST === "")(
       },
       PARALLEL_TIMEOUT_MS,
     );
+
+    /**
+     * Lead de landing con consentimiento `contact` y la bienvenida enviada por
+     * `whatsapp.welcome` con un adaptador falso que devuelve `wamid`. Devuelve el `leadId`.
+     */
+    async function landingLeadWithWelcome(wamid: string): Promise<string> {
+      const leadId = ulid();
+      const consentId = `consent-${leadId}`;
+      const doc = fakeLeadDoc(leadId);
+      await db
+        .collection(LEADS_COLLECTION)
+        .doc(leadId)
+        .create({
+          ...doc,
+          consentId,
+          // hardcoding-ok: teléfono ficticio de prueba
+          contact: { ...(doc.contact as Record<string, unknown>), phoneE164: "+9900000004" },
+        });
+      await db
+        .collection(CONSENTS_COLLECTION)
+        .doc(consentId)
+        .create({ purposes: ["contact"], grantedAt: NOW });
+      await createWhatsappWelcomeHandler({
+        store: createFirestoreLeadTaskStore(() => db),
+        newId: () => ulid(),
+        now: () => NOW,
+        log: silent,
+        whatsapp: () => ({
+          adapter: { sendTemplate: async () => ({ messageId: wamid }) },
+          template: { name: "bienvenida_test", language: "xx", fallbackName: "viajero" },
+        }),
+      })({ leadId });
+      return leadId;
+    }
+
+    async function messageOf(leadId: string, wamid: string) {
+      const snap = await db
+        .collection(LEADS_COLLECTION)
+        .doc(leadId)
+        .collection(LEAD_MESSAGES_SUBCOLLECTION)
+        .doc(whatsappDocId(wamid))
+        .get();
+      return snap.data() ?? {};
+    }
+
+    const STATUSES = createWhatsappBspAdapter("meta_cloud", { appSecret: APP_SECRET })
+      .parseDelivery(JSON.parse(fixture(STATUSES_FIXTURE).toString("utf8")))
+      .filter((e): e is WhatsappStatusEvent => e.kind === "status");
+    const [SENT, DELIVERED, FAILED] = STATUSES as [
+      WhatsappStatusEvent,
+      WhatsappStatusEvent,
+      WhatsappStatusEvent,
+    ];
+
+    it(
+      "recorrido: landing → whatsapp.welcome → POST de estados firmado → messages/ delivered; OUT0002 unknown_message",
+      async () => {
+        const leadId = await landingLeadWithWelcome(SENT.messageId);
+        expect(await messageOf(leadId, SENT.messageId)).toMatchObject({
+          status: "sent",
+          statusAt: Timestamp.fromDate(NOW),
+        });
+
+        expect(await postSigned(fixture(STATUSES_FIXTURE))).toBe(200);
+        const inbox = await db.collection(INBOX_COLLECTION).get();
+        const ids = STATUSES.map((e) => whatsappInboxId(e));
+        expect(inbox.docs.map((d) => d.id).sort()).toEqual([...ids].sort());
+        // Firebase dispara el trigger por cada documento; llegan a la vez.
+        const results = await Promise.all(
+          inbox.docs.map((d) => handler({ inboxId: d.id, after: d.data() })),
+        );
+        expect(results.sort()).toEqual(["stale_status", "status_updated", "unknown_message"]);
+
+        expect(await messageOf(leadId, SENT.messageId)).toMatchObject({
+          direction: "out",
+          templateName: "bienvenida_test",
+          status: "delivered",
+          statusAt: Timestamp.fromDate(DELIVERED.timestamp),
+        });
+        const [sent, delivered, failed] = await Promise.all(ids.map((id) => readInbox(id)));
+        expect(sent?.after).toMatchObject({
+          status: "processed",
+          leadId,
+          detail: "stale_status",
+        });
+        expect(delivered?.after).toMatchObject({ status: "processed", leadId });
+        expect(delivered?.after?.detail).toBeUndefined();
+        expect(failed?.after).toMatchObject({ status: "processed", detail: "unknown_message" });
+        expect(failed?.after?.leadId).toBeUndefined();
+        // Ni lead ni mensaje para el wamid que el motor no envió.
+        expect(await count(LEADS_COLLECTION)).toBe(1);
+        expect(FAILED.messageId).toBe("wamid.OUT0002");
+
+        // El mismo wa_st_* procesado otra vez (entrega repetida del trigger con el
+        // documento pendiente): no escribe nada.
+        const before = await Promise.all(ids.map((id) => readInbox(id)));
+        const message = await messageOf(leadId, SENT.messageId);
+        for (const d of inbox.docs) {
+          await expect(handler({ inboxId: d.id, after: d.data() })).resolves.toBe(
+            "already_processed",
+          );
+        }
+        expect(await Promise.all(ids.map((id) => readInbox(id)))).toEqual(before);
+        expect(await messageOf(leadId, SENT.messageId)).toEqual(message);
+      },
+      PARALLEL_TIMEOUT_MS,
+    );
+
+    it("estado fuera de orden: read y luego delivered → sigue read", async () => {
+      const leadId = await landingLeadWithWelcome(SENT.messageId);
+      const read: WhatsappStatusEvent = {
+        ...DELIVERED,
+        status: "read",
+        timestamp: new Date(DELIVERED.timestamp.getTime() + 60_000),
+      };
+      for (const event of [read, DELIVERED]) {
+        const inboxId = whatsappInboxId(event);
+        await saveWhatsappInboxIfAbsent(db, inboxId, {
+          source: "whatsapp",
+          event,
+          receivedAt: NOW,
+          expiresAt: new Date(NOW.getTime() + INBOX_TTL_MS),
+        });
+        await handler(await readInbox(inboxId));
+      }
+      expect(await messageOf(leadId, SENT.messageId)).toMatchObject({
+        status: "read",
+        statusAt: Timestamp.fromDate(read.timestamp),
+      });
+      expect((await readInbox(whatsappInboxId(DELIVERED))).after).toMatchObject({
+        status: "processed",
+        leadId,
+        detail: "stale_status",
+      });
+    });
   },
 );
