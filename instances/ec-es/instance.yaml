@@ -54,6 +54,11 @@ channels:
       phoneNumberId: ""         # ID del número en WhatsApp Manager; obligatorio fuera de draft
       accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
+    templates:                  # opcional; sin welcome no se activa whatsapp.welcome
+      welcome:                  # texto en content/whatsapp-templates.md; se registra en WhatsApp Manager
+        name: bienvenida_lead
+        language: es            # código de idioma de la plantilla en Meta
+        fallbackName: viajero   # parámetro {{1}} si el lead no trae nombre
   email:
     from: ""                    # TODO: remitente del dominio de la instancia
     smtpSecret: secret:SMTP_CONNECTION_URI
