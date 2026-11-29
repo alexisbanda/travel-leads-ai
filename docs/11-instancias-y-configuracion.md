@@ -97,6 +97,8 @@ channels:
       phoneNumberId: ""                     # obligatorio fuera de draft
       accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
+    templates:                              # opcional; sin welcome no se activa whatsapp.welcome
+      welcome: { name: bienvenida_lead, language: es, fallbackName: viajero }
   email: { from: "", smtpSecret: secret:SMTP_CONNECTION_URI }
   web: { recaptchaSiteKey: "", firebaseApiKey: "", firebaseAppId: "" }   # obligatorias fuera de draft
 segments:
@@ -161,6 +163,11 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 | `channels.whatsapp.cloudApi.phoneNumberId` | Solo dígitos. ID del número en WhatsApp Manager (no es el número de teléfono). Con `meta_cloud`, obligatorio fuera de `draft` | Solo en `draft` |
 | `channels.whatsapp.cloudApi.accessTokenSecret` | `secret:NOMBRE`. Token de acceso de la Cloud API (usuario del sistema) | No |
 | `channels.whatsapp.cloudApi.verifyTokenSecret` | `secret:NOMBRE`. Token de verificación del `GET` de suscripción del webhook | No |
+| `channels.whatsapp.templates` | Objeto estricto opcional con las plantillas aprobadas en WhatsApp Manager ([spec 006](specs/006-whatsapp-ingesta.md)) | — |
+| `channels.whatsapp.templates.welcome` | Opcional. Plantilla de bienvenida a los leads de landing y de Meta Lead Ads con teléfono. Sin ella no se activa la tarea `whatsapp.welcome`. El texto vive en `instances/<id>/content/whatsapp-templates.md` y se registra a mano en WhatsApp Manager | — |
+| `channels.whatsapp.templates.welcome.name` | Nombre de la plantilla en Meta: minúsculas, dígitos y `_` | No |
+| `channels.whatsapp.templates.welcome.language` | Código de idioma de la plantilla en Meta (p. ej. `es` o `es_MX`) | No |
+| `channels.whatsapp.templates.welcome.fallbackName` | Texto no vacío para el parámetro `{{1}}` (nombre de pila) cuando el lead no trae nombre | No |
 | `channels.email` | Opcional. Obligatorio si `agency.notify.channel` o `partner.notify.channel` es `email`. Envío con la extensión Trigger Email (ver [Email: extensión Trigger Email](#email-extensión-trigger-email)) | — |
 | `channels.email.from` | Remitente (`dirección` o `Nombre <dirección>`) del dominio de la instancia. Si no está vacío, se escribe como `from` en cada documento de `mail`; vacío: el remitente por defecto de la extensión | Solo en `draft` |
 | `channels.email.smtpSecret` | `secret:NOMBRE`: credencial SMTP (URI de conexión) que usa la extensión. El código del motor no la lee | No |

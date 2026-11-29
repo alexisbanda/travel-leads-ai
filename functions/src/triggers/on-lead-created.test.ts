@@ -11,6 +11,7 @@ import {
   createOnLeadCreatedHandler,
   enqueueLeadTasks,
   LeadTaskEnqueueError,
+  leadTasksConfig,
   type OnLeadCreatedLogFields,
 } from "./on-lead-created.js";
 
@@ -134,6 +135,69 @@ describe("task-queue", () => {
     await expect(
       enqueuer.enqueue({ functionName: "crmUpsertTask", id: "x", payload: { leadId: LEAD_ID } }),
     ).rejects.toThrow("denegado");
+  });
+});
+
+describe("whatsapp.welcome en onLeadCreated", () => {
+  // Datos ficticios de prueba.
+  const WELCOME = { channels: { meta: { pixelId: "" } }, whatsappWelcome: true };
+  const PHONE = "+10000000000"; // hardcoding-ok: teléfono ficticio de prueba
+  const leadDoc = (source: string) => ({
+    source,
+    contact: { name: "Test", phoneE164: PHONE, country: "XX", language: "xx" },
+  });
+
+  async function enqueuedFor(data: unknown, config = WELCOME) {
+    const queues = fakeQueues();
+    const handler = createOnLeadCreatedHandler({
+      config,
+      enqueuer: () => createTaskQueueEnqueuer(queues.queueFor, ""),
+      now: () => NOW,
+      log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+    });
+    await handler({ params: { leadId: LEAD_ID }, time: NOW.toISOString(), data });
+    return queues.tasks;
+  }
+
+  it.each(["landing", "meta_lead_ad"])(
+    "lead de %s con teléfono → encola whatsapp.welcome",
+    async (source) => {
+      const tasks = await enqueuedFor(leadDoc(source));
+      expect(tasks.at(-1)).toEqual({
+        queue: "whatsappWelcomeTask",
+        id: `whatsapp-welcome-${LEAD_ID}`,
+        data: { leadId: LEAD_ID },
+      });
+    },
+  );
+
+  it("lead de whatsapp, sin datos o sin bienvenida configurada → no la encola", async () => {
+    const ids = [
+      ...(await enqueuedFor(leadDoc("whatsapp"))),
+      ...(await enqueuedFor(undefined)),
+      ...(await enqueuedFor(leadDoc("landing"), { ...WELCOME, whatsappWelcome: false })),
+    ].map((t) => t.id);
+    expect(ids).not.toContain(`whatsapp-welcome-${LEAD_ID}`);
+    expect(ids).toHaveLength(6);
+  });
+
+  it("leadTasksConfig activa la bienvenida solo con meta_cloud, cloudApi y templates.welcome", () => {
+    const whatsapp = {
+      bsp: "meta_cloud" as const,
+      cloudApi: { phoneNumberId: "100000000000001", accessTokenSecret: "secret:WA_TOKEN_TEST" },
+      templates: { welcome: { name: "bienvenida_test", language: "xx", fallbackName: "viajero" } },
+    };
+    const base = { infra: { region: "" }, channels: { meta: { pixelId: "1" }, whatsapp } };
+    expect(leadTasksConfig(base)).toEqual({
+      channels: { meta: { pixelId: "1" } },
+      whatsappWelcome: true,
+    });
+    expect(
+      leadTasksConfig({
+        ...base,
+        channels: { ...base.channels, whatsapp: { ...whatsapp, templates: {} } },
+      }).whatsappWelcome,
+    ).toBe(false);
   });
 });
 

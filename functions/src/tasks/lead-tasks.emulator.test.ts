@@ -1,9 +1,18 @@
 import { deleteApp, initializeApp, type App } from "firebase-admin/app";
-import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
+import {
+  LEAD_MESSAGES_SUBCOLLECTION,
+  WHATSAPP_OUTBOUND_COLLECTION,
+  whatsappDocId,
+} from "@tla/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ulid } from "../domain/ulid.js";
 import { InMemoryCrmAdapter, type CrmAdapter } from "../integrations/crm/index.js";
-import { LEAD_EVENTS_SUBCOLLECTION, LEADS_COLLECTION } from "../integrations/landing-lead-store.js";
+import {
+  CONSENTS_COLLECTION,
+  LEAD_EVENTS_SUBCOLLECTION,
+  LEADS_COLLECTION,
+} from "../integrations/landing-lead-store.js";
 import { createTaskQueueEnqueuer, type TaskQueueLike } from "../integrations/task-queue.js";
 import { createOnLeadCreatedHandler } from "../triggers/on-lead-created.js";
 import { fakeLeadDoc } from "./fake-lead.js";
@@ -11,6 +20,7 @@ import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappWelcomeHandler,
   type LeadTaskDeps,
 } from "./handlers.js";
 import { createFirestoreLeadTaskStore } from "./lead-task-store.js";
@@ -148,5 +158,68 @@ describe.skipIf(EMULATOR_HOST === "")("tareas de un lead contra el emulador de F
     ]);
     const lead = await db.collection(LEADS_COLLECTION).doc(leadId).get();
     expect(lead.get("crm")).toBeUndefined();
+  });
+
+  it("whatsapp.welcome: lead de landing con consentimiento → waOutbound, messages/ y evento succeeded", async () => {
+    // Datos ficticios: teléfono y wamid de prueba.
+    const PHONE = "+9900000003"; // hardcoding-ok: teléfono ficticio de prueba
+    const leadId = ulid();
+    const doc = fakeLeadDoc(leadId);
+    const consentId = `consent-${leadId}`;
+    await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .create({
+        ...doc,
+        consentId,
+        contact: { ...(doc.contact as Record<string, unknown>), phoneE164: PHONE },
+      });
+    await db
+      .collection(CONSENTS_COLLECTION)
+      .doc(consentId)
+      .create({ purposes: ["contact"], grantedAt: new Date() });
+    const wamid = `wamid.FICTICIO/${leadId}=`;
+    const sent: unknown[] = [];
+    const handler = createWhatsappWelcomeHandler({
+      ...deps,
+      whatsapp: () => ({
+        adapter: {
+          sendTemplate: async (input) => {
+            sent.push(input);
+            return { messageId: wamid };
+          },
+        },
+        template: { name: "bienvenida_test", language: "xx", fallbackName: "viajero" },
+      }),
+    });
+    await handler({ leadId });
+    await handler({ leadId }); // reintento tras un éxito: no reenvía
+
+    expect(sent).toEqual([
+      { to: PHONE, name: "bienvenida_test", language: "xx", bodyParams: ["Persona"] },
+    ]);
+    const docId = whatsappDocId(wamid);
+    const index = await db.collection(WHATSAPP_OUTBOUND_COLLECTION).doc(docId).get();
+    expect(index.get("leadId")).toBe(leadId);
+    expect(index.get("sentAt")).toBeInstanceOf(Timestamp);
+    const ttl = index.get("expiresAt").toMillis() - index.get("sentAt").toMillis();
+    expect(ttl).toBe(30 * 24 * 60 * 60 * 1000);
+    const message = await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .collection(LEAD_MESSAGES_SUBCOLLECTION)
+      .doc(docId)
+      .get();
+    expect(message.data()).toMatchObject({
+      messageId: wamid,
+      direction: "out",
+      author: "automation",
+      type: "template",
+      templateName: "bienvenida_test",
+      status: "sent",
+    });
+    expect(message.get("text")).toBeUndefined();
+    expect(message.get("statusAt")).toBeInstanceOf(Timestamp);
+    expect(await eventTypes(leadId)).toEqual(["whatsapp.welcome.succeeded"]);
   });
 });

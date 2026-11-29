@@ -433,3 +433,42 @@ describe("InstanceConfig: mapa de preguntas del formulario de Meta", () => {
     expect(Object.keys(LeadFormFieldValue).sort()).toEqual([...LeadFormField.options].sort());
   });
 });
+
+describe("InstanceConfig: channels.whatsapp.templates", () => {
+  const welcome = { name: "bienvenida_lead", language: "es", fallbackName: "viajero" };
+
+  it("ec-es configura templates.welcome y _template no", () => {
+    expect(InstanceConfig.parse(ecEs).channels.whatsapp.templates).toEqual({ welcome });
+    expect(InstanceConfig.parse(template).channels.whatsapp.templates).toBeUndefined();
+  });
+
+  it("templates y welcome son opcionales", () => {
+    expect(
+      issuePaths(InstanceConfig.safeParse(withValue(ecEs, "channels.whatsapp.templates", {}))),
+    ).toEqual([]);
+  });
+
+  it.each(["es", "es_MX", "pt_BR", "fil"])("acepta el idioma %s", (language) => {
+    const raw = withValue(ecEs, "channels.whatsapp.templates.welcome.language", language);
+    expect(issuePaths(InstanceConfig.safeParse(raw))).toEqual([]);
+  });
+
+  it.each([
+    ["name", "Bienvenida-Lead"],
+    ["name", ""],
+    ["language", "es-MX"], // hardcoding-ok: valor de prueba inválido
+    ["language", ""],
+    ["fallbackName", ""],
+    ["fallbackName", "   "],
+  ])("rechaza %s = %j", (field, value) => {
+    const path = `channels.whatsapp.templates.welcome.${field}`;
+    expect(issuePaths(InstanceConfig.safeParse(withValue(ecEs, path, value)))).toEqual([path]);
+  });
+
+  it("es estricto en templates y en welcome", () => {
+    const extraTemplate = withValue(ecEs, "channels.whatsapp.templates.reminder", welcome);
+    expect(InstanceConfig.safeParse(extraTemplate).success).toBe(false);
+    const extraField = withValue(ecEs, "channels.whatsapp.templates.welcome.category", "UTILITY");
+    expect(InstanceConfig.safeParse(extraField).success).toBe(false);
+  });
+});

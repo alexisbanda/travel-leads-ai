@@ -10,9 +10,15 @@ import { sendCapiEvents } from "../integrations/meta-capi.js";
 import { notifierFor, type NotifierConfig } from "../integrations/notifier/index.js";
 import { secretName } from "../integrations/secrets.js";
 import {
+  createWhatsappBspAdapter,
+  whatsappWelcomeSettings,
+  type WhatsappWelcomeConfig,
+} from "../integrations/whatsapp/index.js";
+import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappWelcomeHandler,
   type LeadTaskDeps,
   type LeadTaskHandler,
 } from "./handlers.js";
@@ -120,6 +126,36 @@ export function createMetaCapiLeadTaskFunction(config: MetaCapiTaskConfig) {
   };
   return taskFunction(
     createMetaCapiLeadHandler({ ...defaultDeps(), capi }),
+    token === undefined ? [] : [token],
+  );
+}
+
+/** Parte de la configuración resuelta que usa `whatsapp.welcome`. */
+export interface WhatsappWelcomeTaskConfig {
+  channels: { whatsapp: WhatsappWelcomeConfig };
+}
+
+/**
+ * Con la bienvenida configurada (`whatsappWelcomeSettings`) ata el secreto de
+ * `channels.whatsapp.cloudApi.accessTokenSecret`; si no, no declara secretos y la tarea no
+ * se encola (ver `activeLeadTasks`). Solo envía: no necesita el secreto de la app.
+ */
+export function createWhatsappWelcomeTaskFunction(config: WhatsappWelcomeTaskConfig) {
+  const settings = whatsappWelcomeSettings(config.channels.whatsapp);
+  const token =
+    settings === undefined ? undefined : defineSecret(secretName(settings.accessTokenSecret));
+  const whatsapp = () => {
+    if (settings === undefined || token === undefined) return null;
+    return {
+      adapter: createWhatsappBspAdapter(settings.bsp, {
+        accessToken: token.value(),
+        phoneNumberId: settings.phoneNumberId,
+      }),
+      template: settings.template,
+    };
+  };
+  return taskFunction(
+    createWhatsappWelcomeHandler({ ...defaultDeps(), whatsapp }),
     token === undefined ? [] : [token],
   );
 }

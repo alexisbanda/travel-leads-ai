@@ -321,6 +321,9 @@ describe("LeadEvent", () => {
       "meta.capi.lead.succeeded",
       "meta.capi.lead.failed",
       "meta.capi.lead.skipped",
+      "whatsapp.welcome.succeeded",
+      "whatsapp.welcome.failed",
+      "whatsapp.welcome.skipped",
       "sla.warned",
       "sla.breached",
     ]);

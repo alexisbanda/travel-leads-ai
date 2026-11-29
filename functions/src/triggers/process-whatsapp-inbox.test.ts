@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Timestamp, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { describe, expect, it, vi } from "vitest";
-import type { WhatsappInboundEvent } from "@tla/shared";
+import type { WhatsappInboundEvent, WhatsappStatusEvent } from "@tla/shared";
 import type {
   IngestOutcome,
   IngestTransactionContext,
@@ -11,9 +11,13 @@ import type {
 } from "../integrations/landing-lead-store.js";
 import { createWhatsappBspAdapter } from "../integrations/whatsapp/index.js";
 import {
+  applyWhatsappStatusInTransaction,
   createProcessWhatsappInboxHandler,
   inboundEventOf,
   shouldProcessWhatsappInbox,
+  statusEventOf,
+  type ApplyWhatsappStatusOutcome,
+  type ApplyWhatsappStatusRequest,
   type ProcessWhatsappInboxDeps,
   type ProcessWhatsappInboxLogFields,
 } from "./process-whatsapp-inbox.js";
@@ -51,7 +55,11 @@ const write = (event: WhatsappInboundEvent, extra: Record<string, unknown> = {})
   after: inboxDoc(event, extra),
 });
 
-function setup(episode: IngestOutcome["episode"] = "new_lead", alreadyProcessed = false) {
+function setup(
+  episode: IngestOutcome["episode"] = "new_lead",
+  alreadyProcessed = false,
+  statusOutcome: ApplyWhatsappStatusOutcome = { result: "status_updated", leadId: "L1" },
+) {
   let n = 0;
   const logs: { level: string; message: string; fields: ProcessWhatsappInboxLogFields }[] = [];
   const record = (level: string) => (message: string, fields: ProcessWhatsappInboxLogFields) =>
@@ -75,6 +83,9 @@ function setup(episode: IngestOutcome["episode"] = "new_lead", alreadyProcessed 
         ...(alreadyProcessed ? { alreadyProcessed } : { episode }),
       };
     }),
+    applyStatus: vi.fn<(r: ApplyWhatsappStatusRequest) => Promise<ApplyWhatsappStatusOutcome>>(
+      async () => statusOutcome,
+    ),
     markInboxError: vi.fn(async () => undefined),
     log: { info: record("info"), warn: record("warn"), error: record("error") },
   };
@@ -119,7 +130,11 @@ describe("shouldProcessWhatsappInbox", () => {
     ["wa_in_ pending", "wa_in_wamid.X", { source: "whatsapp", status: "pending" }, true],
     ["wa_in_ processed", "wa_in_wamid.X", { source: "whatsapp", status: "processed" }, false],
     ["wa_in_ error", "wa_in_wamid.X", { source: "whatsapp", status: "error" }, false],
-    ["wa_st_ (para #80)", "wa_st_wamid.X_sent", { source: "whatsapp" }, false],
+    ["wa_st_ pendiente sin status", "wa_st_wamid.X_sent", { source: "whatsapp" }, true],
+    ["wa_st_ pending", "wa_st_wamid.X_sent", { source: "whatsapp", status: "pending" }, true],
+    ["wa_st_ processed", "wa_st_wamid.X_sent", { source: "whatsapp", status: "processed" }, false],
+    ["wa_st_ error", "wa_st_wamid.X_sent", { source: "whatsapp", status: "error" }, false],
+    ["wa_st_ con otra source", "wa_st_wamid.X_sent", { source: "meta" }, false],
     ["meta_", "meta_000000000000001", { source: "meta" }, false],
     ["wa_in_ con otra source", "wa_in_wamid.X", { source: "meta" }, false],
   ])("%s", (_, inboxId, after, expected) => {
@@ -146,11 +161,15 @@ describe("inboundEventOf", () => {
 describe("processWhatsappInbox", () => {
   it("ignora lo que no le toca sin escribir", async () => {
     const { handler, deps } = setup();
-    await expect(handler({ inboxId: "wa_st_wamid.X_sent", after: inboxDoc(TEXT) })).resolves.toBe(
+    await expect(handler(write(TEXT, { status: "processed" }))).resolves.toBe("ignored");
+    await expect(
+      handler({ inboxId: "wa_st_wamid.X_sent", after: { source: "whatsapp", status: "error" } }),
+    ).resolves.toBe("ignored");
+    await expect(handler({ inboxId: "otro", after: { source: "whatsapp" } })).resolves.toBe(
       "ignored",
     );
-    await expect(handler(write(TEXT, { status: "processed" }))).resolves.toBe("ignored");
     expect(deps.runIngestTransaction).not.toHaveBeenCalled();
+    expect(deps.applyStatus).not.toHaveBeenCalled();
     expect(deps.markInboxError).not.toHaveBeenCalled();
   });
 
@@ -340,5 +359,252 @@ describe("ganchos de la transacción", () => {
       type: "image",
       at: IMAGE.timestamp,
     });
+  });
+});
+
+/** Estados del fixture, tal como los normaliza el adaptador (#53). */
+function fixtureStatuses(): WhatsappStatusEvent[] {
+  const body = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL("../../test/fixtures/whatsapp-cloud-delivery-statuses.json", import.meta.url),
+      ),
+      "utf8",
+    ),
+  ) as unknown;
+  return createWhatsappBspAdapter("meta_cloud", { appSecret: "x" })
+    .parseDelivery(body)
+    .filter((e): e is WhatsappStatusEvent => e.kind === "status");
+}
+
+const [SENT, DELIVERED, FAILED] = fixtureStatuses() as [
+  WhatsappStatusEvent,
+  WhatsappStatusEvent,
+  WhatsappStatusEvent,
+];
+const statusWrite = (event: WhatsappStatusEvent, extra: Record<string, unknown> = {}) => ({
+  inboxId: `wa_st_${event.messageId}_${event.status}`,
+  after: {
+    source: "whatsapp",
+    event: { ...event, timestamp: Timestamp.fromDate(event.timestamp) },
+    ...extra,
+  },
+});
+
+describe("statusEventOf", () => {
+  it("convierte el Timestamp a Date y valida el evento", () => {
+    expect(statusEventOf(statusWrite(FAILED).after)).toEqual(FAILED);
+    expect(FAILED).toMatchObject({ status: "failed", errorCode: 131030 });
+  });
+
+  it("rechaza eventos entrantes o malformados", () => {
+    expect(statusEventOf(inboxDoc(TEXT))).toBeUndefined();
+    expect(statusEventOf({ event: { ...SENT, status: "seen" } })).toBeUndefined();
+    expect(statusEventOf({})).toBeUndefined();
+  });
+});
+
+describe("processWhatsappInbox con estados (wa_st_*)", () => {
+  it.each<ApplyWhatsappStatusOutcome>([
+    { result: "status_updated", leadId: "L1" },
+    { result: "stale_status", leadId: "L1" },
+    { result: "unknown_message", leadId: "L1" },
+    { result: "unknown_message" },
+    { result: "already_processed", leadId: "L1" },
+  ])("devuelve el resultado de la transacción: %o", async (outcome) => {
+    const { handler, deps, logs } = setup("new_lead", false, outcome);
+    await expect(handler(statusWrite(DELIVERED))).resolves.toBe(outcome.result);
+    expect(deps.applyStatus).toHaveBeenCalledWith({
+      inboxId: `wa_st_${DELIVERED.messageId}_delivered`,
+      event: DELIVERED,
+      now: NOW,
+    });
+    expect(deps.runIngestTransaction).not.toHaveBeenCalled();
+    expect(deps.markInboxError).not.toHaveBeenCalled();
+    expect(logs).toEqual([
+      {
+        level: "info",
+        message: `processWhatsappInbox: ${outcome.result}`,
+        fields: {
+          inboxId: `wa_st_${DELIVERED.messageId}_delivered`,
+          messageId: DELIVERED.messageId,
+          status: "delivered",
+          result: outcome.result,
+          ...(outcome.leadId !== undefined && { leadId: outcome.leadId }),
+        },
+      },
+    ]);
+  });
+
+  it("evento inválido → inbox error invalid_event y ninguna transacción", async () => {
+    const { handler, deps } = setup();
+    const bad = statusWrite(SENT);
+    await expect(
+      handler({ ...bad, after: { ...bad.after, event: { ...bad.after.event, messageId: "" } } }),
+    ).resolves.toBe("error");
+    // Un evento entrante bajo un ID wa_st_ tampoco es un estado válido.
+    await expect(handler({ inboxId: "wa_st_wamid.X_sent", after: inboxDoc(TEXT) })).resolves.toBe(
+      "error",
+    );
+    expect(deps.markInboxError).toHaveBeenCalledTimes(2);
+    expect(deps.markInboxError).toHaveBeenCalledWith(
+      `wa_st_${SENT.messageId}_sent`,
+      "invalid_event",
+      NOW,
+    );
+    expect(deps.applyStatus).not.toHaveBeenCalled();
+  });
+
+  it("error inesperado en la transacción → internal_error", async () => {
+    const { handler, deps } = setup();
+    vi.mocked(deps.applyStatus).mockRejectedValueOnce(new TypeError("boom"));
+    await expect(handler(statusWrite(SENT))).resolves.toBe("error");
+    expect(deps.markInboxError).toHaveBeenCalledWith(
+      `wa_st_${SENT.messageId}_sent`,
+      "internal_error",
+      NOW,
+    );
+  });
+
+  it("los logs llevan solo IDs y códigos: nunca el teléfono del destinatario", async () => {
+    const { handler, logs } = setup("new_lead", false, { result: "unknown_message" });
+    await handler(statusWrite(FAILED));
+    await handler(statusWrite(SENT, { event: { messageId: "" } }));
+    const allowed = ["inboxId", "leadId", "messageId", "result", "status", "errorCode", "error"];
+    for (const { fields } of logs) {
+      for (const key of Object.keys(fields)) expect(allowed).toContain(key);
+    }
+    expect(logs[0]?.fields).toMatchObject({ status: "failed", errorCode: 131030 });
+    const text = JSON.stringify(logs);
+    expect(text).not.toContain("12025550123");
+    expect(text).not.toContain("15550002222");
+  });
+});
+
+/** Firestore y transacción falsas: documentos por ruta; registra lecturas y escrituras. */
+function fakeStatusDb(docs: Record<string, Record<string, unknown>>) {
+  const ops: { op: string; path: string; data?: Record<string, unknown> }[] = [];
+  const ref = (path: string) => ({
+    path,
+    collection: (c: string) => ({ doc: (id: string) => ref(`${path}/${c}/${id}`) }),
+  });
+  const db = { collection: (c: string) => ({ doc: (id: string) => ref(`${c}/${id}`) }) };
+  const tx = {
+    get: async (r: { path: string }) => {
+      ops.push({ op: "get", path: r.path });
+      const data = docs[r.path];
+      return { exists: data !== undefined, get: (field: string) => data?.[field] };
+    },
+    update: (r: { path: string }, data: Record<string, unknown>) =>
+      ops.push({ op: "update", path: r.path, data }),
+  };
+  const apply = (event: WhatsappStatusEvent) =>
+    applyWhatsappStatusInTransaction(db as unknown as Firestore, tx as unknown as Transaction, {
+      inboxId: `wa_st_${event.messageId}_${event.status}`,
+      event,
+      now: NOW,
+    });
+  return { ops, apply };
+}
+
+describe("applyWhatsappStatusInTransaction", () => {
+  const id = DELIVERED.messageId; // sin caracteres que cambie whatsappDocId
+  const inboxPath = (event: WhatsappStatusEvent) =>
+    `inbox/wa_st_${event.messageId}_${event.status}`;
+  const messagePath = `leads/L1/messages/${id}`;
+  const withMessage = (status: string | undefined, inboxExtra: Record<string, unknown> = {}) => ({
+    [inboxPath(DELIVERED)]: { source: "whatsapp", ...inboxExtra },
+    [inboxPath(FAILED)]: { source: "whatsapp" },
+    [`waOutbound/${id}`]: { leadId: "L1" },
+    [messagePath]: { messageId: id, direction: "out", ...(status && { status }) },
+  });
+  const processed = (extra: Record<string, unknown>) => ({
+    status: "processed",
+    processedAt: NOW,
+    error: FieldValue.delete(),
+    ...extra,
+  });
+
+  it("sin índice waOutbound → unknown_message sin leadId y sin leer mensajes", async () => {
+    const { ops, apply } = fakeStatusDb({ [inboxPath(FAILED)]: { source: "whatsapp" } });
+    await expect(apply(FAILED)).resolves.toEqual({ result: "unknown_message" });
+    expect(ops).toEqual([
+      { op: "get", path: inboxPath(FAILED) },
+      { op: "get", path: `waOutbound/${FAILED.messageId}` },
+      { op: "update", path: inboxPath(FAILED), data: processed({ detail: "unknown_message" }) },
+    ]);
+  });
+
+  it("índice sin mensaje → unknown_message con leadId", async () => {
+    const docs = withMessage("sent");
+    delete docs[messagePath];
+    const { ops, apply } = fakeStatusDb(docs);
+    await expect(apply(DELIVERED)).resolves.toEqual({ result: "unknown_message", leadId: "L1" });
+    expect(ops.filter((o) => o.op === "update")).toEqual([
+      {
+        op: "update",
+        path: inboxPath(DELIVERED),
+        data: processed({ leadId: "L1", detail: "unknown_message" }),
+      },
+    ]);
+  });
+
+  it("sent → delivered: actualiza status y statusAt (hora del BSP) y marca el inbox", async () => {
+    const { ops, apply } = fakeStatusDb(withMessage("sent"));
+    await expect(apply(DELIVERED)).resolves.toEqual({ result: "status_updated", leadId: "L1" });
+    expect(ops).toEqual([
+      { op: "get", path: inboxPath(DELIVERED) },
+      { op: "get", path: `waOutbound/${id}` },
+      { op: "get", path: messagePath },
+      {
+        op: "update",
+        path: messagePath,
+        data: { status: "delivered", statusAt: DELIVERED.timestamp },
+      },
+      { op: "update", path: inboxPath(DELIVERED), data: processed({ leadId: "L1" }) },
+    ]);
+  });
+
+  it("read y luego delivered → stale_status: el mensaje no retrocede", async () => {
+    const { ops, apply } = fakeStatusDb(withMessage("read"));
+    await expect(apply(DELIVERED)).resolves.toEqual({ result: "stale_status", leadId: "L1" });
+    expect(ops.filter((o) => o.op === "update")).toEqual([
+      {
+        op: "update",
+        path: inboxPath(DELIVERED),
+        data: processed({ leadId: "L1", detail: "stale_status" }),
+      },
+    ]);
+  });
+
+  it("failed desde delivered avanza (sin guardar errorCode); nada pisa failed", async () => {
+    const failedHere = { ...FAILED, messageId: id };
+    const docs = withMessage("delivered");
+    docs[inboxPath(failedHere)] = { source: "whatsapp" };
+    const first = fakeStatusDb(docs);
+    await expect(first.apply(failedHere)).resolves.toEqual({
+      result: "status_updated",
+      leadId: "L1",
+    });
+    expect(first.ops.find((o) => o.path === messagePath && o.op === "update")?.data).toEqual({
+      status: "failed",
+      statusAt: FAILED.timestamp,
+    });
+
+    const after = fakeStatusDb(withMessage("failed"));
+    await expect(after.apply({ ...DELIVERED, status: "read" })).resolves.toMatchObject({
+      result: "stale_status",
+    });
+  });
+
+  it("mensaje sin status guardado → cualquier estado avanza", async () => {
+    const { apply } = fakeStatusDb(withMessage(undefined));
+    await expect(apply(DELIVERED)).resolves.toMatchObject({ result: "status_updated" });
+  });
+
+  it("inbox ya processed → already_processed sin escribir nada", async () => {
+    const { ops, apply } = fakeStatusDb(withMessage("sent", { status: "processed", leadId: "L1" }));
+    await expect(apply(DELIVERED)).resolves.toEqual({ result: "already_processed", leadId: "L1" });
+    expect(ops).toEqual([{ op: "get", path: inboxPath(DELIVERED) }]);
   });
 });

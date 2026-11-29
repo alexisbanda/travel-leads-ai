@@ -4,6 +4,8 @@ import {
   errorDetail,
   isStaleLeadCreatedEvent,
   LEAD_CREATED_MAX_AGE_MS,
+  leadTaskTarget,
+  type LeadTaskTarget,
   taskEventType,
   taskIdFor,
 } from "./lead-tasks.js";
@@ -26,11 +28,63 @@ describe("activeLeadTasks", () => {
   });
 });
 
+describe("activeLeadTasks: whatsapp.welcome", () => {
+  // Teléfono ficticio de pruebas.
+  const PHONE = "+10000000000"; // hardcoding-ok: teléfono ficticio de prueba
+  const WELCOME = { channels: { meta: { pixelId: "" } }, whatsappWelcome: true };
+  const target = (source: LeadTaskTarget["source"], phoneE164?: string): LeadTaskTarget => ({
+    source,
+    contact: phoneE164 === undefined ? {} : { phoneE164 },
+  });
+
+  it.each(["landing", "meta_lead_ad"] as const)(
+    "%s con teléfono y bienvenida configurada → se encola al final",
+    (source) => {
+      expect(activeLeadTasks(WELCOME, target(source, PHONE))).toEqual([
+        "crm.upsert",
+        "agency.notify",
+        "whatsapp.welcome",
+      ]);
+      expect(
+        activeLeadTasks({ ...WELCOME, ...withPixel("123456") }, target(source, PHONE)),
+      ).toEqual(["crm.upsert", "agency.notify", "meta.capi.lead", "whatsapp.welcome"]);
+    },
+  );
+
+  it.each(["whatsapp", "manual"] as const)("source %s → nunca se encola", (source) => {
+    expect(activeLeadTasks(WELCOME, target(source, PHONE))).not.toContain("whatsapp.welcome");
+  });
+
+  it.each([undefined, ""])("sin teléfono (%j) → no se encola", (phone) => {
+    expect(activeLeadTasks(WELCOME, target("landing", phone))).not.toContain("whatsapp.welcome");
+  });
+
+  it.each([false, undefined])("whatsappWelcome %j → no se encola", (whatsappWelcome) => {
+    const config = { channels: { meta: { pixelId: "" } }, whatsappWelcome };
+    expect(activeLeadTasks(config, target("landing", PHONE))).not.toContain("whatsapp.welcome");
+  });
+
+  it("sin datos del lead → no se encola", () => {
+    expect(activeLeadTasks(WELCOME)).toEqual(["crm.upsert", "agency.notify"]);
+  });
+
+  it("leadTaskTarget lee source y contacto de un lead válido; si no, undefined", () => {
+    const contact = { name: "Test", phoneE164: PHONE, country: "XX", language: "xx" };
+    expect(leadTaskTarget({ source: "landing", contact, other: 1 })).toEqual({
+      source: "landing",
+      contact,
+    });
+    expect(leadTaskTarget({ source: "landing" })).toBeUndefined();
+    expect(leadTaskTarget(undefined)).toBeUndefined();
+  });
+});
+
 describe("taskIdFor", () => {
   it.each([
     ["crm.upsert", `crm-upsert-${LEAD_ID}`],
     ["agency.notify", `agency-notify-${LEAD_ID}`],
     ["meta.capi.lead", `meta-capi-lead-${LEAD_ID}`],
+    ["whatsapp.welcome", `whatsapp-welcome-${LEAD_ID}`],
   ] as const)("%s → %s", (action, expected) => {
     expect(taskIdFor(action, LEAD_ID)).toBe(expected);
   });

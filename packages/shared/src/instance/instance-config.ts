@@ -54,6 +54,24 @@ export const BudgetRange = z.string().regex(/^(<[0-9]+|[0-9]+-[0-9]+|>[0-9]+)$/,
   message: "rango de presupuesto inválido: usa <N, N-M o >N",
 });
 
+/**
+ * Plantilla de WhatsApp registrada en WhatsApp Manager: nombre en Meta (minúsculas,
+ * dígitos y `_`), código de idioma de la plantilla en Meta (`es`, `es_MX`…) y texto de
+ * respaldo para el parámetro de nombre cuando el lead no lo trae.
+ */
+export const WhatsappTemplateRef = z
+  .object({
+    name: z.string().regex(/^[a-z0-9_]{1,512}$/, {
+      message: "nombre de plantilla inválido: usa minúsculas, dígitos y _",
+    }),
+    language: z.string().regex(/^[a-z]{2,3}(_[A-Za-z]{2,4})?$/, {
+      message: "código de idioma de plantilla inválido (p. ej. es o es_MX)",
+    }),
+    fallbackName: z.string().trim().min(1, { message: "texto de respaldo vacío" }),
+  })
+  .strict();
+export type WhatsappTemplateRef = z.infer<typeof WhatsappTemplateRef>;
+
 const REQUIRED_OUTSIDE_DRAFT = "obligatorio cuando status no es draft";
 
 /**
@@ -204,6 +222,14 @@ export const InstanceConfigObject = z
                 accessTokenSecret: SecretRef,
                 /** Token de verificación del `GET` de suscripción del webhook. */
                 verifyTokenSecret: SecretRef,
+              })
+              .strict()
+              .optional(),
+            /** Plantillas aprobadas en WhatsApp Manager (spec 006). Opcional. */
+            templates: z
+              .object({
+                /** Bienvenida a leads de landing y Lead Ads. Sin ella no se activa `whatsapp.welcome`. */
+                welcome: WhatsappTemplateRef.optional(),
               })
               .strict()
               .optional(),

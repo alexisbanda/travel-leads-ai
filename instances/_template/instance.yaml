@@ -66,6 +66,11 @@ channels:
       phoneNumberId: ""         # ID del número en WhatsApp Manager; obligatorio fuera de draft
       accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
+    # templates:                # opcional; sin welcome no se activa whatsapp.welcome
+    #   welcome:                # plantilla aprobada en WhatsApp Manager (content/whatsapp-templates.md)
+    #     name: ""              # nombre en Meta: minúsculas, dígitos y _
+    #     language: ""          # código de idioma de la plantilla en Meta
+    #     fallbackName: ""      # parámetro {{1}} si el lead no trae nombre
   # email:                      # obligatorio si algún notify usa el canal email
   #   from: ""                  # remitente; obligatorio fuera de draft
   #   smtpSecret: secret:SMTP_CONNECTION_URI   # credencial SMTP de la extensión Trigger Email

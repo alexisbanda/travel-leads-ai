@@ -1,7 +1,9 @@
 // Reglas puras de la orquestación tras crear un lead (docs/specs/003-on-lead-created.md):
 // qué tareas se encolan, con qué ID de idempotencia y qué evento registra cada resultado.
 import {
+  Lead,
   LeadEventDetail,
+  type LeadSource,
   type LeadTaskAction,
   type LeadTaskEventType,
   type LeadTaskOutcome,
@@ -15,17 +17,52 @@ export const LEAD_TASK_ACTOR = "system";
 /** Parte de la configuración resuelta que decide qué tareas están activas. */
 export interface LeadTasksConfig {
   channels: { meta: { pixelId: string } };
+  /**
+   * La instancia puede enviar la bienvenida de WhatsApp: BSP con adaptador, `cloudApi`
+   * con `phoneNumberId` y `templates.welcome`. Lo calcula quien conoce los adaptadores
+   * (`whatsappWelcomeSettings` en `integrations/whatsapp`); por defecto, `false`.
+   */
+  whatsappWelcome?: boolean;
+}
+
+/** Lo que se lee del lead recién creado para decidir sus tareas. */
+export interface LeadTaskTarget {
+  source: LeadSource;
+  contact: { phoneE164?: string | undefined };
+}
+
+/** Orígenes que reciben la bienvenida de WhatsApp. En `whatsapp` el viajero ya escribió. */
+export const WHATSAPP_WELCOME_SOURCES: readonly LeadSource[] = ["landing", "meta_lead_ad"];
+
+const LeadTaskTargetSchema = Lead.pick({ source: true, contact: true });
+
+/** `source` y `contact` del documento del lead, o `undefined` si no es un lead válido. */
+export function leadTaskTarget(data: unknown): LeadTaskTarget | undefined {
+  const parsed = LeadTaskTargetSchema.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
- * Acciones activas para la instancia, en orden de encolado:
+ * Acciones activas para la instancia y el lead, en orden de encolado:
  * - `crm.upsert`: siempre (`channels.crm` es obligatorio).
  * - `agency.notify`: siempre (el handler decide si hay canal).
  * - `meta.capi.lead`: solo con `channels.meta.pixelId`.
+ * - `whatsapp.welcome`: con `whatsappWelcome`, si el lead tiene teléfono y viene de
+ *   `landing` o `meta_lead_ad`. El consentimiento `contact` lo comprueba el handler
+ *   (`skipped`, `no_consent`), que es quien lee `consents/`. Sin lead, no se activa.
  */
-export function activeLeadTasks(config: LeadTasksConfig): LeadTaskAction[] {
+export function activeLeadTasks(config: LeadTasksConfig, lead?: LeadTaskTarget): LeadTaskAction[] {
   const actions: LeadTaskAction[] = ["crm.upsert", "agency.notify"];
   if (config.channels.meta.pixelId.trim() !== "") actions.push("meta.capi.lead");
+  if (
+    config.whatsappWelcome === true &&
+    lead !== undefined &&
+    WHATSAPP_WELCOME_SOURCES.includes(lead.source) &&
+    lead.contact.phoneE164 !== undefined &&
+    lead.contact.phoneE164 !== ""
+  ) {
+    actions.push("whatsapp.welcome");
+  }
   return actions;
 }
 

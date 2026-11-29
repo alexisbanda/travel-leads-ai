@@ -4,8 +4,16 @@
 // Cada ejecución añade un evento `<acción>.<resultado>` al lead. Un `failed` por error
 // del proveedor se re-lanza para que Cloud Tasks reintente según `retryConfig`.
 // Logs: solo `leadId`, acción, resultado y `detail` (código o nombre del error); los
-// fallos de Meta CAPI añaden `status`, `code`, `subcode` y `fbtrace_id`.
-import { Consent, Lead, Ulid, type LeadEvent } from "@tla/shared";
+// fallos de Meta CAPI y de WhatsApp añaden `status`, `code`, `subcode` y `fbtrace_id`; los
+// envíos de WhatsApp, el `wamid`. Nunca teléfonos, nombres ni textos.
+import {
+  Consent,
+  Lead,
+  Ulid,
+  WHATSAPP_OUTBOUND_TTL_MS,
+  type LeadEvent,
+  type WhatsappTemplateRef,
+} from "@tla/shared";
 import { buildCapiLeadEvent, type CapiLeadEvent } from "../domain/capi-lead-event.js";
 import {
   errorDetail,
@@ -15,8 +23,10 @@ import {
   type LeadTaskOutcome,
 } from "../domain/lead-tasks.js";
 import type { CrmAdapter } from "../integrations/crm/index.js";
+import { welcomeFirstName } from "../domain/whatsapp-welcome.js";
 import { MetaCapiError } from "../integrations/meta-capi.js";
 import type { NotifierResolution } from "../integrations/notifier/index.js";
+import { WhatsappSendError, type WhatsappBspAdapter } from "../integrations/whatsapp/index.js";
 import type { LeadTaskStore } from "./lead-task-store.js";
 
 export interface TaskLogFields {
@@ -32,10 +42,15 @@ export interface TaskLogFields {
   subcode?: number;
   /** Traza de Meta para soporte. */
   fbtrace_id?: string;
+  /** ID del mensaje de WhatsApp enviado (`wamid`). */
+  wamid?: string;
 }
 
-/** Campos extra de log de un fallo del proveedor; nunca datos personales. */
-type ProviderLogFields = Pick<TaskLogFields, "status" | "code" | "subcode" | "fbtrace_id">;
+/** Campos extra de log del proveedor; nunca datos personales. */
+type ProviderLogFields = Pick<
+  TaskLogFields,
+  "status" | "code" | "subcode" | "fbtrace_id" | "wamid"
+>;
 
 export interface TaskLogger {
   info(message: string, fields: TaskLogFields): void;
@@ -66,7 +81,7 @@ const TaskLead = Lead.pick({
   createdAt: true,
 });
 
-/** Lo que `meta.capi.lead` lee del consentimiento. */
+/** Lo que `meta.capi.lead` y `whatsapp.welcome` leen del consentimiento. */
 const TaskConsent = Consent.pick({ purposes: true, withdrawnAt: true });
 
 function leadIdFrom(payload: unknown): string | undefined {
@@ -267,5 +282,128 @@ export function createMetaCapiLeadHandler(
       throw error;
     }
     await run.record(leadId, "succeeded");
+  };
+}
+
+/** Adaptador y plantilla de la bienvenida, con los secretos ya resueltos. */
+export interface WhatsappWelcomeSender {
+  adapter: Pick<WhatsappBspAdapter, "sendTemplate">;
+  template: WhatsappTemplateRef;
+}
+
+function whatsappLogFields(error: WhatsappSendError): ProviderLogFields {
+  return {
+    ...(error.status !== undefined && { status: error.status }),
+    ...(error.code !== undefined && { code: error.code }),
+    ...(error.subcode !== undefined && { subcode: error.subcode }),
+    ...(error.traceId !== undefined && { fbtrace_id: error.traceId }),
+  };
+}
+
+/**
+ * `whatsapp.welcome`: plantilla de bienvenida a un lead de landing o Lead Ads (spec 006,
+ * sección 3). `onLeadCreated` solo la encola con la bienvenida configurada y teléfono.
+ * - Ya hay un `whatsapp.welcome.succeeded`: no reenvía (reintento tras un éxito).
+ * - Sin teléfono: `skipped` (`no_phone`); sin consentimiento `contact` vigente (o sin
+ *   documento de consentimiento): `skipped` (`no_consent`). En ambos casos no llama al BSP.
+ * - Éxito: índice `waOutbound/`, saliente en `messages/` y evento `succeeded` en un lote.
+ * - Destinatario rechazado (sin WhatsApp, no permitido o `to` inválido): `skipped` con
+ *   el código, sin reintento.
+ * - 5xx, 429, límite de ritmo, red o timeout: `failed` y re-lanza (Cloud Tasks reintenta).
+ * - Otro error del BSP: `failed` sin reintento.
+ * - Si el envío salió pero el lote falla, no re-lanza: un reintento reenviaría la
+ *   plantilla. Lo deja en el log (con el `wamid`) e intenta el evento `succeeded` con
+ *   `detail: "not_recorded"`.
+ */
+export function createWhatsappWelcomeHandler(
+  deps: LeadTaskDeps & { whatsapp: () => WhatsappWelcomeSender | null },
+): LeadTaskHandler {
+  const action = "whatsapp.welcome";
+  const run = taskRunner(action, deps);
+  return async (payload) => {
+    const loaded = await run.load(payload);
+    if (loaded === undefined) return;
+    const { leadId, data } = loaded;
+
+    const lead = TaskLead.safeParse(data);
+    if (!lead.success) return run.record(leadId, "failed", "invalid_lead");
+
+    if (await deps.store.hasEvent(leadId, taskEventType(action, "succeeded"))) {
+      deps.log.info("whatsapp.welcome: ya enviada, no se reenvía", { action, leadId });
+      return;
+    }
+
+    const sender = deps.whatsapp();
+    if (sender === null) return run.record(leadId, "skipped", "not_configured");
+    const to = lead.data.contact.phoneE164;
+    if (to === undefined) return run.record(leadId, "skipped", "no_phone");
+
+    const consentData = await deps.store.loadConsent(lead.data.consentId);
+    const consent = consentData === null ? null : TaskConsent.safeParse(consentData);
+    if (
+      consent?.success !== true ||
+      consent.data.withdrawnAt !== undefined ||
+      !consent.data.purposes.includes("contact")
+    ) {
+      return run.record(leadId, "skipped", "no_consent");
+    }
+
+    const { template } = sender;
+    let messageId: string;
+    try {
+      ({ messageId } = await sender.adapter.sendTemplate({
+        to,
+        name: template.name,
+        language: template.language,
+        bodyParams: [welcomeFirstName(lead.data.contact.name, template.fallbackName)],
+      }));
+    } catch (error) {
+      if (error instanceof WhatsappSendError) {
+        const extra = whatsappLogFields(error);
+        if (error.recipientRejected) return run.record(leadId, "skipped", error.detail, extra);
+        await run.record(leadId, "failed", error.detail, extra);
+        if (error.transient) throw error;
+        return;
+      }
+      await run.record(leadId, "failed", errorDetail(error));
+      throw error;
+    }
+
+    const sentAt = deps.now();
+    try {
+      await deps.store.saveWhatsappOutbound(leadId, {
+        message: {
+          messageId,
+          direction: "out",
+          author: "automation",
+          type: "template",
+          templateName: template.name,
+          at: sentAt,
+          status: "sent",
+          statusAt: sentAt,
+        },
+        index: {
+          leadId,
+          sentAt,
+          expiresAt: new Date(sentAt.getTime() + WHATSAPP_OUTBOUND_TTL_MS),
+        },
+        eventId: deps.newId(),
+        event: run.event("succeeded"),
+      });
+    } catch (error) {
+      deps.log.error("whatsapp.welcome: enviada pero no registrada", {
+        action,
+        leadId,
+        wamid: messageId,
+        detail: errorDetail(error),
+      });
+      try {
+        await deps.store.addEvent(leadId, deps.newId(), run.event("succeeded", "not_recorded"));
+      } catch {
+        // Sin evento: el log de arriba es la única traza; no se reintenta el envío.
+      }
+      return;
+    }
+    run.log(leadId, "succeeded", undefined, { wamid: messageId });
   };
 }

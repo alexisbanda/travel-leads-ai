@@ -253,6 +253,7 @@ Los _fixtures_ del adaptador ya están en `functions/test/fixtures/whatsapp-clou
 | Destinatario no permitido en el número de prueba o sin WhatsApp          | `whatsapp.welcome.skipped` con el código de Meta; sin reintentos                                                                |
 | Mensaje de medio, ubicación o tipo desconocido                           | Se registra `type` sin contenido                                                                                                |
 | Estado de un mensaje que el motor no envió (sin `waOutbound/{wamid}`)    | Inbox `processed`, `detail: "unknown_message"`                                                                                  |
+| Estado igual o anterior al guardado (repetido o fuera de orden)          | Inbox `processed`, `detail: "stale_status"`; el mensaje no cambia                                                               |
 | Firma válida, `field` distinto de `messages`                             | `200` sin escribir                                                                                                              |
 | `cloudApi` ausente con `bsp: meta_cloud`                                 | `instance:validate` falla                                                                                                       |
 
