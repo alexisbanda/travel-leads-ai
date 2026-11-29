@@ -23,6 +23,16 @@ vi.mock("../config.js", () => ({
         pixelId: "",
         capiTokenSecret: "secret:META_CAPI_ACCESS_TOKEN",
       },
+      whatsapp: {
+        bsp: "meta_cloud",
+        number: "",
+        webhookSecret: "secret:FIRMA_DE_PRUEBA",
+        cloudApi: {
+          phoneNumberId: "",
+          accessTokenSecret: "secret:TOKEN_DE_PRUEBA",
+          verifyTokenSecret: "secret:VERIFICACION_DE_PRUEBA",
+        },
+      },
     },
   }),
 }));
@@ -86,6 +96,14 @@ describe("shouldProcessInbox", () => {
     ["borrado", INBOX_ID, undefined, false],
     ["otro prefijo", "wa_000000000000001", inboxDoc(), false],
     ["otro source", INBOX_ID, inboxDoc({ source: "whatsapp" }), false],
+    ["entrante de WhatsApp", "wa_in_wamid.TEST0001", { source: "whatsapp", event: {} }, false],
+    ["estado de WhatsApp", "wa_st_wamid.OUT0001_sent", { source: "whatsapp", event: {} }, false],
+    [
+      "WhatsApp pendiente",
+      "wa_in_wamid.TEST0002",
+      { source: "whatsapp", event: {}, status: "pending" },
+      false,
+    ],
   ])("%s → %s", (_, inboxId, after, expected) => {
     expect(shouldProcessInbox({ inboxId, after })).toBe(expected);
   });
