@@ -2,13 +2,13 @@
 
 Los flujos con varias piezas (p. ej. webhook → inbox → lead → tareas) empiezan aquí: copia `_plantilla.md` como `NNN-nombre-corto.md` y abre un PR solo con la spec antes de implementar. Para tareas acotadas a un componente, el issue de Ticket Studio (secciones `## Historia` y `## Especificación` con criterios de aceptación) cuenta como spec y no necesita un documento aparte.
 
-| Spec | Título | Estado |
-| --- | --- | --- |
-| [001](001-ingesta-lead-landing.md) | Ingesta de leads desde landing | Borrador |
-| [002](002-prueba-punta-a-punta.md) | Prueba de punta a punta antes de lanzar | Aprobada |
-| [003](003-on-lead-created.md) | Orquestación tras crear un lead (`onLeadCreated`) | Aprobada |
-| [004](004-meta-lead-ads-ingesta.md) | Ingesta de Meta Lead Ads (`processMetaInbox`) | Aprobada |
-| [005](005-sla-watchdog.md) | Vigilancia del SLA de primera respuesta (`slaWatchdog`) | Aprobada |
-| [006](006-whatsapp-ingesta.md) | Ingesta de WhatsApp (webhook → inbox → lead → mensajes) | En revisión |
+| Spec                                | Título                                                  | Estado   |
+| ----------------------------------- | ------------------------------------------------------- | -------- |
+| [001](001-ingesta-lead-landing.md)  | Ingesta de leads desde landing                          | Borrador |
+| [002](002-prueba-punta-a-punta.md)  | Prueba de punta a punta antes de lanzar                 | Aprobada |
+| [003](003-on-lead-created.md)       | Orquestación tras crear un lead (`onLeadCreated`)       | Aprobada |
+| [004](004-meta-lead-ads-ingesta.md) | Ingesta de Meta Lead Ads (`processMetaInbox`)           | Aprobada |
+| [005](005-sla-watchdog.md)          | Vigilancia del SLA de primera respuesta (`slaWatchdog`) | Aprobada |
+| [006](006-whatsapp-ingesta.md)      | Ingesta de WhatsApp (webhook → inbox → lead → mensajes) | Aprobada |
 
 Próximas: plantilla de landings, agente de calificación, ingesta del catálogo.
