@@ -49,7 +49,11 @@ channels:
   whatsapp:
     bsp: meta_cloud             # Cloud API de Meta (ADR 0007)
     number: "+34600000000"      # FICTICIO: solo demo, sustituir por el de la agencia (#23) — línea española dedicada (+34)
-    webhookSecret: secret:WHATSAPP_BSP_WEBHOOK_SECRET
+    webhookSecret: secret:META_APP_SECRET   # firma de Meta; mismo secreto de app que metaLeadWebhook
+    cloudApi:                   # obligatorio si bsp es meta_cloud
+      phoneNumberId: ""         # ID del número en WhatsApp Manager; obligatorio fuera de draft
+      accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
+      verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
   email:
     from: ""                    # TODO: remitente del dominio de la instancia
     smtpSecret: secret:SMTP_CONNECTION_URI

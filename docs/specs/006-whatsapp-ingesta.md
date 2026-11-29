@@ -165,6 +165,8 @@ interface WhatsappBspAdapter {
 
 `inbox/{inboxId}` (`WhatsappInboxDoc`): `source: "whatsapp"`, `event: WhatsappEvent` (serializado), `receivedAt`, `expiresAt` (+7 días), y los campos de proceso de la spec 004 (`status`, `leadId`, `processedAt`, `error`, `detail`).
 
+Los IDs de documento derivados de un `wamid` (`inbox/`, `messages/`, `waOutbound/`) usan `whatsappDocId(messageId)` de `packages/shared`, que sustituye cada `/` por `_`: los `wamid` van en base64 y Firestore no admite `/` en un ID. El `messageId` original se guarda tal cual dentro del evento y de los documentos.
+
 `leads/{leadId}/messages/{messageId}` (`LeadMessage`), resumen de la conversación:
 
 | Campo                 | Tipo                                                                       | Nota                                                                                    |

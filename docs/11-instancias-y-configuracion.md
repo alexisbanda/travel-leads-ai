@@ -89,7 +89,14 @@ infra:
   bigqueryLocation: EU
 channels:
   crm: { provider: hubspot, tokenSecret: secret:CRM_API_TOKEN }
-  whatsapp: { bsp: meta_cloud, number: "", webhookSecret: secret:WHATSAPP_BSP_WEBHOOK_SECRET }
+  whatsapp:
+    bsp: meta_cloud
+    number: ""
+    webhookSecret: secret:META_APP_SECRET   # mismo secreto de app que metaLeadWebhook
+    cloudApi:                               # obligatorio con meta_cloud
+      phoneNumberId: ""                     # obligatorio fuera de draft
+      accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
+      verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
   email: { from: "", smtpSecret: secret:SMTP_CONNECTION_URI }
   web: { recaptchaSiteKey: "", firebaseApiKey: "", firebaseAppId: "" }   # obligatorias fuera de draft
 segments:
@@ -109,8 +116,8 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 
 - **Objetos cerrados.** Una clave desconocida (por ejemplo, una errata) es un error.
 - **Formatos sin listas de países.** País: ISO 3166-1 alfa-2 por formato (dos letras mayúsculas, sin lista cerrada, así que `XX`/`YY` de la plantilla son válidos). Moneda: ISO 4217, idioma: BCP 47 y zona horaria: IANA, comprobados con la API `Intl` del entorno de ejecución. Cada error indica el campo (`market.country`) y el estándar incumplido.
-- **Secretos.** `agency.notify.target`, `partner.notify.target`, `channels.email.smtpSecret`, `channels.crm.tokenSecret`, `channels.whatsapp.webhookSecret`, `channels.meta.capiTokenSecret` y `channels.meta.pageTokenSecret` deben ser `secret:NOMBRE` (mayúsculas, dígitos y `_`). Un valor en claro se rechaza.
-- **Campos pendientes.** Los campos de texto que la plantilla deja en `""` admiten la cadena vacía en cualquier `status`; si traen valor, se valida su formato. Excepción: fuera de `draft` (es decir, en `pilot`, `active` y `paused`) son obligatorios `agency.legalName`, `partner.legalName`, `channels.whatsapp.number` (E.164), `channels.email.from` (si existe `channels.email`), `channels.web.recaptchaSiteKey`, `channels.web.firebaseApiKey`, `channels.web.firebaseAppId` y `commission.rate > 0`, con un error por cada campo que falte en su ruta (p. ej. `channels.web.recaptchaSiteKey: obligatorio cuando status no es draft`).
+- **Secretos.** `agency.notify.target`, `partner.notify.target`, `channels.email.smtpSecret`, `channels.crm.tokenSecret`, `channels.whatsapp.webhookSecret`, `channels.whatsapp.cloudApi.accessTokenSecret`, `channels.whatsapp.cloudApi.verifyTokenSecret`, `channels.meta.capiTokenSecret` y `channels.meta.pageTokenSecret` deben ser `secret:NOMBRE` (mayúsculas, dígitos y `_`). Un valor en claro se rechaza.
+- **Campos pendientes.** Los campos de texto que la plantilla deja en `""` admiten la cadena vacía en cualquier `status`; si traen valor, se valida su formato. Excepción: fuera de `draft` (es decir, en `pilot`, `active` y `paused`) son obligatorios `agency.legalName`, `partner.legalName`, `channels.whatsapp.number` (E.164), `channels.email.from` (si existe `channels.email`), `channels.web.recaptchaSiteKey`, `channels.web.firebaseApiKey`, `channels.web.firebaseAppId`, `channels.whatsapp.cloudApi.phoneNumberId` (si `bsp` es `meta_cloud`) y `commission.rate > 0`, con un error por cada campo que falte en su ruta (p. ej. `channels.web.recaptchaSiteKey: obligatorio cuando status no es draft`).
 
 ### `InstanceConfig` (`instances/<id>/instance.yaml`)
 
@@ -149,7 +156,11 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 | `channels.crm.tokenSecret` | `secret:NOMBRE` | No |
 | `channels.whatsapp.bsp` | `meta_cloud` · `respond_io` · `360dialog` · `other`. `meta_cloud` es la Cloud API de Meta sin intermediario, el primer adaptador ([ADR 0007](adr/0007-whatsapp-cloud-api-adaptador.md)); los demás aún no tienen adaptador | No |
 | `channels.whatsapp.number` | E.164 (`+` y 7–15 dígitos) | Solo en `draft` |
-| `channels.whatsapp.webhookSecret` | `secret:NOMBRE` | No |
+| `channels.whatsapp.webhookSecret` | `secret:NOMBRE`. Firma `X-Hub-Signature-256` de las entregas. Con `meta_cloud` es el secreto de la app de Meta (`secret:META_APP_SECRET`), el mismo que usa `metaLeadWebhook` | No |
+| `channels.whatsapp.cloudApi` | Objeto estricto con la configuración de la Cloud API de Meta ([spec 006](specs/006-whatsapp-ingesta.md)). Obligatorio si `bsp` es `meta_cloud`, también en `draft`; con otros `bsp` es opcional y no se usa | — |
+| `channels.whatsapp.cloudApi.phoneNumberId` | Solo dígitos. ID del número en WhatsApp Manager (no es el número de teléfono). Con `meta_cloud`, obligatorio fuera de `draft` | Solo en `draft` |
+| `channels.whatsapp.cloudApi.accessTokenSecret` | `secret:NOMBRE`. Token de acceso de la Cloud API (usuario del sistema) | No |
+| `channels.whatsapp.cloudApi.verifyTokenSecret` | `secret:NOMBRE`. Token de verificación del `GET` de suscripción del webhook | No |
 | `channels.email` | Opcional. Obligatorio si `agency.notify.channel` o `partner.notify.channel` es `email`. Envío con la extensión Trigger Email (ver [Email: extensión Trigger Email](#email-extensión-trigger-email)) | — |
 | `channels.email.from` | Remitente (`dirección` o `Nombre <dirección>`) del dominio de la instancia. Si no está vacío, se escribe como `from` en cada documento de `mail`; vacío: el remitente por defecto de la extensión | Solo en `draft` |
 | `channels.email.smtpSecret` | `secret:NOMBRE`: credencial SMTP (URI de conexión) que usa la extensión. El código del motor no la lee | No |

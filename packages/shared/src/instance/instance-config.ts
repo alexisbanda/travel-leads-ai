@@ -191,7 +191,22 @@ export const InstanceConfigObject = z
           .object({
             bsp: WhatsappBsp,
             number: emptyOr(E164Phone),
+            /** Firma `X-Hub-Signature-256` de las entregas; con `meta_cloud`, el secreto de la app de Meta. */
             webhookSecret: SecretRef,
+            /** Cloud API de Meta. Obligatorio si `bsp` es `meta_cloud` (ADR 0007, spec 006). */
+            cloudApi: z
+              .object({
+                /** ID del número en la Cloud API (no es el número de teléfono). Vacío solo en draft. */
+                phoneNumberId: emptyOr(
+                  z.string().regex(/^[0-9]+$/, { message: "ID de número de WhatsApp inválido" }),
+                ),
+                /** Token de acceso de la Cloud API (usuario del sistema). */
+                accessTokenSecret: SecretRef,
+                /** Token de verificación del `GET` de suscripción del webhook. */
+                verifyTokenSecret: SecretRef,
+              })
+              .strict()
+              .optional(),
           })
           .strict(),
         meta: z
@@ -346,12 +361,26 @@ export function refineInstanceConfig(config: RefinableInstance, ctx: z.Refinemen
     });
   }
 
+  const whatsapp = config.channels.whatsapp;
+  const metaCloud = whatsapp.bsp === "meta_cloud";
+  if (metaCloud && whatsapp.cloudApi === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["channels", "whatsapp", "cloudApi"],
+      message: "obligatorio cuando channels.whatsapp.bsp es meta_cloud",
+    });
+  }
+
   if (config.status === "draft") return;
 
   const required: Array<[path: (string | number)[], missing: boolean]> = [
     [["agency", "legalName"], config.agency.legalName.trim() === ""],
     [["partner", "legalName"], config.partner.legalName.trim() === ""],
     [["channels", "whatsapp", "number"], config.channels.whatsapp.number === ""],
+    [
+      ["channels", "whatsapp", "cloudApi", "phoneNumberId"],
+      metaCloud && whatsapp.cloudApi?.phoneNumberId === "",
+    ],
     [["commission", "rate"], !(config.commission.rate > 0)],
     [["channels", "email", "from"], config.channels.email?.from.trim() === ""],
     [["channels", "web", "recaptchaSiteKey"], config.channels.web.recaptchaSiteKey === ""],

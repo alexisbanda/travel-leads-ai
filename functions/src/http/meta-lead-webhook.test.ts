@@ -22,6 +22,16 @@ vi.mock("../config.js", () => ({
         pixelId: "",
         capiTokenSecret: "secret:META_CAPI_ACCESS_TOKEN",
       },
+      whatsapp: {
+        bsp: "meta_cloud",
+        number: "",
+        webhookSecret: "secret:META_APP_SECRET",
+        cloudApi: {
+          phoneNumberId: "",
+          accessTokenSecret: "secret:WHATSAPP_ACCESS_TOKEN",
+          verifyTokenSecret: "secret:WHATSAPP_VERIFY_TOKEN",
+        },
+      },
     },
   }),
 }));

@@ -3,6 +3,7 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { loadInstanceConfig } from "./config.js";
 import { createIngestLandingLeadFunction } from "./http/ingest-landing-lead.js";
 import { createMetaLeadWebhookFunction } from "./http/meta-lead-webhook.js";
+import { createWhatsappWebhookFunction } from "./http/whatsapp-webhook.js";
 import {
   createAgencyNotifyTaskFunction,
   createCrmUpsertTaskFunction,
@@ -23,6 +24,8 @@ export const metaLeadWebhook = createMetaLeadWebhookFunction();
 export const ingestLandingLead = createIngestLandingLeadFunction(config);
 // Entregas de Meta Lead Ads en `inbox/` → lead (docs/specs/004-meta-lead-ads-ingesta.md).
 export const processMetaInbox = createProcessMetaInboxFunction(config);
+// Entregas de WhatsApp → `inbox/wa_*` (docs/specs/006-whatsapp-ingesta.md, sección 1).
+export const whatsappWebhook = createWhatsappWebhookFunction(config);
 
 // Orquestación tras crear un lead (docs/specs/003-on-lead-created.md). Los nombres de
 // las tareas son los de sus colas: deben coincidir con `LEAD_TASK_FUNCTIONS`.

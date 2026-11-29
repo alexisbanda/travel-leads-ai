@@ -59,6 +59,7 @@ const LIVE_FIELDS = {
   "channels.web.recaptchaSiteKey": "fake-recaptcha-site-key-0000",
   "channels.web.firebaseApiKey": "AIzaFAKE-test-api-key",
   "channels.web.firebaseAppId": "1:123456789:web:abc123",
+  "channels.whatsapp.cloudApi.phoneNumberId": "123456789012345",
 };
 
 describe("instance:validate sobre el repositorio", () => {
