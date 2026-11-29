@@ -8,6 +8,7 @@ import {
   META_SIGNATURE_HEADER,
   parseMetaCloudDelivery,
   WhatsappDeliveryShapeError,
+  whatsappWelcomeSettings,
 } from "./index.js";
 
 const APP_SECRET = "test-app-secret";
@@ -207,6 +208,8 @@ describe("meta_cloud · verifySignature", () => {
     expect(adapter.verifySignature(body, { [META_SIGNATURE_HEADER]: "sha256=zz" })).toBe(false);
     const noSecret = createWhatsappBspAdapter("meta_cloud", { appSecret: "" });
     expect(noSecret.verifySignature(body, { [META_SIGNATURE_HEADER]: sign(body, "") })).toBe(false);
+    const sendOnly = createWhatsappBspAdapter("meta_cloud", {});
+    expect(sendOnly.verifySignature(body, { [META_SIGNATURE_HEADER]: sign(body, "") })).toBe(false);
   });
 });
 
@@ -218,5 +221,43 @@ describe("createWhatsappBspAdapter", () => {
 
   it("meta_cloud tiene adaptador", () => {
     expect(hasWhatsappBspAdapter("meta_cloud")).toBe(true);
+  });
+});
+
+describe("whatsappWelcomeSettings", () => {
+  // Valores ficticios de prueba.
+  const template = { name: "bienvenida_test", language: "xx", fallbackName: "viajero" };
+  const cloudApi = {
+    phoneNumberId: "100000000000001",
+    accessTokenSecret: "secret:WA_TOKEN_TEST",
+    verifyTokenSecret: "secret:WA_VERIFY_TEST",
+  };
+
+  it("meta_cloud + cloudApi con phoneNumberId + templates.welcome → ajustes", () => {
+    expect(
+      whatsappWelcomeSettings({ bsp: "meta_cloud", cloudApi, templates: { welcome: template } }),
+    ).toEqual({
+      bsp: "meta_cloud",
+      phoneNumberId: "100000000000001",
+      accessTokenSecret: "secret:WA_TOKEN_TEST",
+      template,
+    });
+  });
+
+  it.each([
+    ["BSP sin adaptador", { bsp: "respond_io", cloudApi, templates: { welcome: template } }],
+    ["sin cloudApi", { bsp: "meta_cloud", templates: { welcome: template } }],
+    [
+      "phoneNumberId vacío",
+      {
+        bsp: "meta_cloud",
+        cloudApi: { ...cloudApi, phoneNumberId: "" },
+        templates: { welcome: template },
+      },
+    ],
+    ["sin templates", { bsp: "meta_cloud", cloudApi }],
+    ["sin templates.welcome", { bsp: "meta_cloud", cloudApi, templates: {} }],
+  ] as const)("%s → undefined", (_case, whatsapp) => {
+    expect(whatsappWelcomeSettings(whatsapp)).toBeUndefined();
   });
 });

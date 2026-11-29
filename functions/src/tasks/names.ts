@@ -8,4 +8,5 @@ export const LEAD_TASK_FUNCTIONS = {
   "crm.upsert": "crmUpsertTask",
   "agency.notify": "agencyNotifyTask",
   "meta.capi.lead": "metaCapiLeadTask",
+  "whatsapp.welcome": "whatsappWelcomeTask",
 } as const satisfies Record<LeadTaskAction, string>;

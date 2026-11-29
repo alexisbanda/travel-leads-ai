@@ -192,7 +192,12 @@ export type Lead = z.infer<typeof Lead>;
  * Acciones que se ejecutan como tareas independientes tras crear un lead
  * (docs/specs/003-on-lead-created.md).
  */
-export const LeadTaskAction = z.enum(["crm.upsert", "agency.notify", "meta.capi.lead"]);
+export const LeadTaskAction = z.enum([
+  "crm.upsert",
+  "agency.notify",
+  "meta.capi.lead",
+  "whatsapp.welcome",
+]);
 export type LeadTaskAction = z.infer<typeof LeadTaskAction>;
 
 /** Resultado de una ejecución de tarea. */
@@ -202,7 +207,7 @@ export type LeadTaskOutcome = z.infer<typeof LeadTaskOutcome>;
 /** Tipo de evento de una tarea: `<acción>.<resultado>`. */
 export type LeadTaskEventType = `${LeadTaskAction}.${LeadTaskOutcome}`;
 
-/** Los 9 tipos `<acción>.<resultado>`, en el orden de las dos listas. */
+/** Los 12 tipos `<acción>.<resultado>`, en el orden de las dos listas. */
 export const LEAD_TASK_EVENT_TYPES: readonly LeadTaskEventType[] = LeadTaskAction.options.flatMap(
   (action) => LeadTaskOutcome.options.map((outcome): LeadTaskEventType => `${action}.${outcome}`),
 );

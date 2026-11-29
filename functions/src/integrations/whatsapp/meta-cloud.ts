@@ -25,8 +25,11 @@ const UNIX_SECONDS = /^[0-9]+$/;
 const KNOWN_STATUSES = new Set(["sent", "delivered", "read", "failed"]);
 
 export interface MetaCloudAdapterDeps {
-  /** Secreto de la app de Meta (`channels.whatsapp.webhookSecret`). */
-  appSecret: string;
+  /**
+   * Secreto de la app de Meta (`channels.whatsapp.webhookSecret`). Solo para verificar
+   * entregas: sin él, `verifySignature` siempre devuelve `false` (adaptador de envío).
+   */
+  appSecret?: string;
   /** Token de la Cloud API (`channels.whatsapp.cloudApi.accessTokenSecret`). Solo para enviar. */
   accessToken?: string;
   /** `channels.whatsapp.cloudApi.phoneNumberId`. Solo para enviar. */
@@ -298,7 +301,7 @@ export function createMetaCloudAdapter(deps: MetaCloudAdapterDeps): WhatsappBspA
   return {
     verifySignature(rawBody: Buffer, headers: WhatsappWebhookHeaders): boolean {
       try {
-        return isValidMetaSignature(rawBody, headers[META_SIGNATURE_HEADER], deps.appSecret);
+        return isValidMetaSignature(rawBody, headers[META_SIGNATURE_HEADER], deps.appSecret ?? "");
       } catch {
         return false;
       }

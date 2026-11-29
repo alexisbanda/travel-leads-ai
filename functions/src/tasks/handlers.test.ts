@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LeadEvent } from "@tla/shared";
+import { LeadMessage, WhatsappOutboundIndex, type LeadEvent } from "@tla/shared";
 import type { CapiLeadEvent } from "../domain/capi-lead-event.js";
 import { InMemoryCrmAdapter, type CrmAdapter } from "../integrations/crm/index.js";
 import type {
@@ -8,16 +8,22 @@ import type {
   NotifyMessage,
 } from "../integrations/notifier/index.js";
 import { MetaCapiError } from "../integrations/meta-capi.js";
+import {
+  WhatsappSendError,
+  type WhatsappSendErrorInfo,
+  type WhatsappTemplateMessage,
+} from "../integrations/whatsapp/index.js";
 import { fakeLeadDoc, TEST_LEAD_ID, TEST_NOW } from "./fake-lead.js";
 import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappWelcomeHandler,
   type LeadTaskDeps,
   type MetaCapiSender,
   type TaskLogFields,
 } from "./handlers.js";
-import type { LeadTaskStore } from "./lead-task-store.js";
+import type { LeadTaskStore, WhatsappOutboundWrite } from "./lead-task-store.js";
 
 class CrmUnavailableError extends Error {
   override name = "CrmUnavailableError";
@@ -30,6 +36,8 @@ function setup(
 ) {
   const events: { leadId: string; event: LeadEvent }[] = [];
   const crmIds: Record<string, unknown> = {};
+  const outbound: { leadId: string; write: WhatsappOutboundWrite }[] = [];
+  const failures = { saveWhatsappOutbound: false };
   const logs: { level: string; message: string; fields: TaskLogFields }[] = [];
   let seq = 0;
   const store: LeadTaskStore = {
@@ -39,6 +47,13 @@ function setup(
     saveCrmIds: async (leadId, ids, _eventId, event) => {
       crmIds[leadId] = ids;
       events.push({ leadId, event });
+    },
+    hasEvent: async (leadId, type) =>
+      events.some((e) => e.leadId === leadId && e.event.type === type),
+    saveWhatsappOutbound: async (leadId, write) => {
+      if (failures.saveWhatsappOutbound) throw new TypeError("firestore caído");
+      outbound.push({ leadId, write });
+      events.push({ leadId, event: write.event });
     },
   };
   const log = (level: string) => (message: string, fields: TaskLogFields) =>
@@ -50,7 +65,7 @@ function setup(
     log: { info: log("info"), warn: log("warn"), error: log("error") },
   };
   const types = () => events.map((e) => e.event.type);
-  return { deps, events, crmIds, logs, types };
+  return { deps, events, crmIds, outbound, failures, logs, types };
 }
 
 const payload = { leadId: TEST_LEAD_ID };
@@ -406,5 +421,245 @@ describe("payload y lead ausente", () => {
     await createCrmUpsertHandler({ ...t.deps, crm: () => new InMemoryCrmAdapter() })(payload);
     expect(t.events).toEqual([]);
     expect(t.logs.map((l) => l.level)).toEqual(["warn"]);
+  });
+});
+
+describe("whatsapp.welcome", () => {
+  // Datos ficticios: nunca datos reales de leads (AGENTS.md).
+  const PHONE = "+9900000002"; // hardcoding-ok: teléfono ficticio de prueba
+  const WAMID = "wamid.FICTICIO/abc=";
+  const TEMPLATE = { name: "bienvenida_test", language: "xx", fallbackName: "viajero" };
+  const withContact = {
+    "consent-ficticio": { purposes: ["contact"], grantedAt: TEST_NOW },
+  };
+
+  function welcomeLead(contact: Record<string, unknown> = {}) {
+    const doc = fakeLeadDoc();
+    return {
+      [TEST_LEAD_ID]: {
+        ...doc,
+        contact: { ...(doc.contact as Record<string, unknown>), phoneE164: PHONE, ...contact },
+      },
+    };
+  }
+
+  function fakeSender(
+    result: () => Promise<{ messageId: string }> = async () => ({ messageId: WAMID }),
+  ) {
+    const sent: WhatsappTemplateMessage[] = [];
+    const sender = {
+      adapter: {
+        sendTemplate: async (input: WhatsappTemplateMessage) => {
+          sent.push(input);
+          return result();
+        },
+      },
+      template: TEMPLATE,
+    };
+    return { sent, whatsapp: () => sender };
+  }
+
+  const sendError = (kind: "status" | "network", info: WhatsappSendErrorInfo = {}) =>
+    new WhatsappSendError(kind, info);
+
+  function piiFree(logs: unknown, events: unknown) {
+    const text = JSON.stringify({ logs, events });
+    for (const forbidden of ["9900000002", "Persona", "Ficticia", "example.test"]) {
+      expect(text).not.toContain(forbidden);
+    }
+  }
+
+  it("envía la plantilla con el nombre de pila y escribe índice, mensaje y evento en un lote", async () => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender();
+    await createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload);
+
+    expect(wa.sent).toEqual([
+      { to: PHONE, name: "bienvenida_test", language: "xx", bodyParams: ["Persona"] },
+    ]);
+    expect(t.outbound).toHaveLength(1);
+    const { write } = t.outbound[0]!;
+    expect(LeadMessage.parse(write.message)).toEqual({
+      messageId: WAMID,
+      direction: "out",
+      author: "automation",
+      type: "template",
+      templateName: "bienvenida_test",
+      at: TEST_NOW,
+      status: "sent",
+      statusAt: TEST_NOW,
+    });
+    expect(WhatsappOutboundIndex.parse(write.index)).toEqual({
+      leadId: TEST_LEAD_ID,
+      sentAt: TEST_NOW,
+      expiresAt: new Date(TEST_NOW.getTime() + 30 * 24 * 60 * 60 * 1000),
+    });
+    expect(write.event).toEqual({
+      type: "whatsapp.welcome.succeeded",
+      actor: "system",
+      at: TEST_NOW,
+    });
+    expect(t.types()).toEqual(["whatsapp.welcome.succeeded"]);
+    expect(t.logs).toEqual([
+      {
+        level: "info",
+        message: "lead task",
+        fields: {
+          action: "whatsapp.welcome",
+          leadId: TEST_LEAD_ID,
+          outcome: "succeeded",
+          wamid: WAMID,
+        },
+      },
+    ]);
+    piiFree(t.logs, t.events);
+  });
+
+  it.each([PHONE, "1234 5678", "- -"])("nombre sin letras %j → fallbackName", async (name) => {
+    const t = setup(welcomeLead({ name }), withContact);
+    const wa = fakeSender();
+    await createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent[0]?.bodyParams).toEqual(["viajero"]);
+    piiFree(t.logs, t.events);
+  });
+
+  it("ya enviada (hay succeeded): no reenvía ni añade eventos", async () => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender();
+    const handler = createWhatsappWelcomeHandler({ ...t.deps, ...wa });
+    await handler(payload);
+    await handler(payload);
+    expect(wa.sent).toHaveLength(1);
+    expect(t.types()).toEqual(["whatsapp.welcome.succeeded"]);
+  });
+
+  it.each([
+    ["sin documento de consentimiento", {}],
+    ["solo marketing", { "consent-ficticio": { purposes: ["marketing"], grantedAt: TEST_NOW } }],
+    [
+      "consentimiento retirado",
+      { "consent-ficticio": { purposes: ["contact"], grantedAt: TEST_NOW, withdrawnAt: TEST_NOW } },
+    ],
+  ])("%s → skipped no_consent sin llamar al BSP", async (_case, consents) => {
+    const t = setup(welcomeLead(), consents);
+    const wa = fakeSender();
+    await createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent).toEqual([]);
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.skipped", "no_consent"],
+    ]);
+  });
+
+  it("sin teléfono → skipped no_phone; sin bienvenida configurada → skipped not_configured", async () => {
+    const t = setup(undefined, withContact);
+    const wa = fakeSender();
+    await createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent).toEqual([]);
+    const u = setup(welcomeLead(), withContact);
+    await createWhatsappWelcomeHandler({ ...u.deps, whatsapp: () => null })(payload);
+    expect([...t.events, ...u.events].map((e) => e.event.detail)).toEqual([
+      "no_phone",
+      "not_configured",
+    ]);
+  });
+
+  it("lead inválido → failed invalid_lead", async () => {
+    const t = setup({ [TEST_LEAD_ID]: { leadId: TEST_LEAD_ID } }, withContact);
+    await createWhatsappWelcomeHandler({ ...t.deps, ...fakeSender() })(payload);
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.failed", "invalid_lead"],
+    ]);
+  });
+
+  it("131030 (destinatario rechazado) → skipped con el código, sin reintento", async () => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender(async () => {
+      throw sendError("status", {
+        status: 400,
+        code: 131030,
+        recipientRejected: true,
+        traceId: "Atrace",
+      });
+    });
+    await expect(
+      createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload),
+    ).resolves.toBeUndefined();
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.skipped", "whatsapp_131030"],
+    ]);
+    expect(t.outbound).toEqual([]);
+    expect(t.logs[0]?.fields).toEqual({
+      action: "whatsapp.welcome",
+      leadId: TEST_LEAD_ID,
+      outcome: "skipped",
+      detail: "whatsapp_131030",
+      status: 400,
+      code: 131030,
+      fbtrace_id: "Atrace",
+    });
+    piiFree(t.logs, t.events);
+  });
+
+  it.each([
+    ["HTTP 500", sendError("status", { status: 500 }), "whatsapp_http_500"],
+    [
+      "130429",
+      sendError("status", { status: 400, code: 130429, rateLimited: true }),
+      "whatsapp_130429",
+    ],
+    ["red caída", sendError("network"), "whatsapp_network"],
+  ])("%s → failed y re-lanza para reintentar", async (_case, error, detail) => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender(async () => {
+      throw error;
+    });
+    await expect(createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload)).rejects.toBe(error);
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.failed", detail],
+    ]);
+    expect(t.logs.map((l) => l.level)).toEqual(["error"]);
+  });
+
+  it("otro 4xx de Meta → failed sin reintento", async () => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender(async () => {
+      throw sendError("status", { status: 400, code: 132001 });
+    });
+    await expect(
+      createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload),
+    ).resolves.toBeUndefined();
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.failed", "whatsapp_132001"],
+    ]);
+  });
+
+  it("error inesperado del adaptador → failed con el nombre y re-lanza", async () => {
+    const t = setup(welcomeLead(), withContact);
+    const wa = fakeSender(async () => {
+      throw new RangeError(`detalle con ${PHONE}`);
+    });
+    await expect(createWhatsappWelcomeHandler({ ...t.deps, ...wa })(payload)).rejects.toThrow(
+      RangeError,
+    );
+    expect(t.events.map((e) => e.event.detail)).toEqual(["RangeError"]);
+    piiFree(t.logs, t.events);
+  });
+
+  it("enviada pero el lote falla: no re-lanza (no reenvía), log con wamid y succeeded not_recorded", async () => {
+    const t = setup(welcomeLead(), withContact);
+    t.failures.saveWhatsappOutbound = true;
+    const wa = fakeSender();
+    const handler = createWhatsappWelcomeHandler({ ...t.deps, ...wa });
+    await expect(handler(payload)).resolves.toBeUndefined();
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.welcome.succeeded", "not_recorded"],
+    ]);
+    expect(t.logs[0]).toMatchObject({
+      level: "error",
+      fields: { leadId: TEST_LEAD_ID, wamid: WAMID, detail: "TypeError" },
+    });
+    await handler(payload);
+    expect(wa.sent).toHaveLength(1);
+    piiFree(t.logs, t.events);
   });
 });

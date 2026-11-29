@@ -1,6 +1,14 @@
 // Persistencia de las tareas de un lead: lectura del lead y eventos en `leads/{leadId}/events`.
 import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
-import type { LeadEvent } from "@tla/shared";
+import {
+  LEAD_MESSAGES_SUBCOLLECTION,
+  WHATSAPP_OUTBOUND_COLLECTION,
+  whatsappDocId,
+  type LeadEvent,
+  type LeadEventType,
+  type LeadMessage,
+  type WhatsappOutboundIndex,
+} from "@tla/shared";
 import type { CrmUpsertResult } from "../integrations/crm/index.js";
 import { defaultAdminApp } from "../integrations/firebase-app.js";
 import {
@@ -23,6 +31,23 @@ export interface LeadTaskStore {
     eventId: string,
     event: LeadEvent,
   ): Promise<void>;
+  /** `true` si el lead ya tiene algún evento de ese tipo (idempotencia de las tareas). */
+  hasEvent(leadId: string, type: LeadEventType): Promise<boolean>;
+  /**
+   * Saliente de WhatsApp que envió el motor, en un mismo batch: el índice
+   * `waOutbound/{whatsappDocId(messageId)}`, el mensaje
+   * `leads/{leadId}/messages/{whatsappDocId(messageId)}` y el evento `events/{eventId}`.
+   * Todo con `create`: un `wamid` repetido hace fallar el lote entero.
+   */
+  saveWhatsappOutbound(leadId: string, outbound: WhatsappOutboundWrite): Promise<void>;
+}
+
+/** Saliente de WhatsApp para `saveWhatsappOutbound`. */
+export interface WhatsappOutboundWrite {
+  message: LeadMessage;
+  index: WhatsappOutboundIndex;
+  eventId: string;
+  event: LeadEvent;
 }
 
 /**
@@ -74,6 +99,24 @@ export function createFirestoreLeadTaskStore(db: () => Firestore = defaultDb): L
         "crm.dealId": ids.dealId,
         updatedAt: event.at,
       });
+      batch.create(ref.collection(LEAD_EVENTS_SUBCOLLECTION).doc(eventId), event);
+      await batch.commit();
+    },
+    async hasEvent(leadId, type) {
+      const snap = await leadRef(leadId)
+        .collection(LEAD_EVENTS_SUBCOLLECTION)
+        .where("type", "==", type)
+        .limit(1)
+        .get();
+      return !snap.empty;
+    },
+    async saveWhatsappOutbound(leadId, { message, index, eventId, event }) {
+      // Los `Date` se guardan como `Timestamp` de Firestore.
+      const docId = whatsappDocId(message.messageId);
+      const ref = leadRef(leadId);
+      const batch = db().batch();
+      batch.create(db().collection(WHATSAPP_OUTBOUND_COLLECTION).doc(docId), index);
+      batch.create(ref.collection(LEAD_MESSAGES_SUBCOLLECTION).doc(docId), message);
       batch.create(ref.collection(LEAD_EVENTS_SUBCOLLECTION).doc(eventId), event);
       await batch.commit();
     },

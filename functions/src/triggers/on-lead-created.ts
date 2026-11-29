@@ -1,5 +1,6 @@
 // `onLeadCreated` (docs/specs/003-on-lead-created.md): al crear `leads/{leadId}` encola
 // una tarea por acción activa, cada una con su ID de idempotencia derivado del leadId.
+// Las acciones dependen de la instancia y del lead creado (`source` y teléfono).
 // Logs: solo `leadId`, acción, resultado y nombre del error.
 import { logger } from "firebase-functions";
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
@@ -8,15 +9,21 @@ import {
   activeLeadTasks,
   errorDetail,
   isStaleLeadCreatedEvent,
+  leadTaskTarget,
   taskIdFor,
   type LeadTaskAction,
   type LeadTasksConfig,
+  type LeadTaskTarget,
 } from "../domain/lead-tasks.js";
 import {
   createCloudTaskEnqueuer,
   type EnqueueOutcome,
   type TaskEnqueuer,
 } from "../integrations/task-queue.js";
+import {
+  whatsappWelcomeSettings,
+  type WhatsappWelcomeConfig,
+} from "../integrations/whatsapp/index.js";
 import { LEAD_TASK_FUNCTIONS } from "../tasks/names.js";
 
 export interface EnqueuedLeadTask {
@@ -44,8 +51,9 @@ export async function enqueueLeadTasks(
   leadId: string,
   config: LeadTasksConfig,
   enqueuer: TaskEnqueuer,
+  lead?: LeadTaskTarget,
 ): Promise<EnqueuedLeadTask[]> {
-  const requests = activeLeadTasks(config).map((action) => ({
+  const requests = activeLeadTasks(config, lead).map((action) => ({
     action,
     taskId: taskIdFor(action, leadId),
   }));
@@ -92,6 +100,8 @@ export interface LeadCreatedEvent {
   params: { leadId: string };
   /** Hora del evento (RFC 3339). */
   time: string;
+  /** Datos del documento creado; deciden las tareas que dependen del lead. */
+  data?: unknown;
 }
 
 export function createOnLeadCreatedHandler(deps: OnLeadCreatedDeps) {
@@ -106,7 +116,12 @@ export function createOnLeadCreatedHandler(deps: OnLeadCreatedDeps) {
       return;
     }
     try {
-      const enqueued = await enqueueLeadTasks(leadId, deps.config, deps.enqueuer());
+      const enqueued = await enqueueLeadTasks(
+        leadId,
+        deps.config,
+        deps.enqueuer(),
+        leadTaskTarget(event.data),
+      );
       for (const { action, outcome } of enqueued) {
         deps.log.info("onLeadCreated: tarea encolada", { leadId, action, outcome });
       }
@@ -130,8 +145,17 @@ export function createOnLeadCreatedHandler(deps: OnLeadCreatedDeps) {
 }
 
 /** Parte de la configuración resuelta que usa el trigger. */
-export interface OnLeadCreatedConfig extends LeadTasksConfig {
+export interface OnLeadCreatedConfig {
   infra: { region: string };
+  channels: { meta: { pixelId: string }; whatsapp: WhatsappWelcomeConfig };
+}
+
+/** `LeadTasksConfig` de la instancia: decide aquí si la bienvenida de WhatsApp está activa. */
+export function leadTasksConfig(config: OnLeadCreatedConfig): LeadTasksConfig {
+  return {
+    channels: { meta: { pixelId: config.channels.meta.pixelId } },
+    whatsappWelcome: whatsappWelcomeSettings(config.channels.whatsapp) !== undefined,
+  };
 }
 
 /**
@@ -141,7 +165,7 @@ export interface OnLeadCreatedConfig extends LeadTasksConfig {
 export function createOnLeadCreatedFunction(config: OnLeadCreatedConfig) {
   let enqueuer: TaskEnqueuer | undefined;
   const handler = createOnLeadCreatedHandler({
-    config,
+    config: leadTasksConfig(config),
     enqueuer: () => (enqueuer ??= createCloudTaskEnqueuer(config.infra.region)),
     now: () => new Date(),
     log: {
@@ -151,6 +175,6 @@ export function createOnLeadCreatedFunction(config: OnLeadCreatedConfig) {
     },
   });
   return onDocumentCreated({ document: "leads/{leadId}", retry: true }, (event) =>
-    handler({ params: event.params, time: event.time }),
+    handler({ params: event.params, time: event.time, data: event.data?.data() }),
   );
 }

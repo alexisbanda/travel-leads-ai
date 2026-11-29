@@ -5,6 +5,7 @@ import {
   createAgencyNotifyTaskFunction,
   createCrmUpsertTaskFunction,
   createMetaCapiLeadTaskFunction,
+  createWhatsappWelcomeTaskFunction,
   LEAD_TASK_RATE_LIMITS,
   LEAD_TASK_RETRY_CONFIG,
 } from "./lead-task-functions.js";
@@ -12,6 +13,12 @@ import { LEAD_TASK_FUNCTIONS } from "./names.js";
 
 // Locales de prueba: en runtime salen de la configuración resuelta.
 const ES_LOCALE = "es-XX"; // hardcoding-ok: valor de prueba
+// Bienvenida de WhatsApp ficticia.
+const WA_CLOUD_API = {
+  phoneNumberId: "100000000000001",
+  accessTokenSecret: "secret:WA_TOKEN_TEST",
+};
+const WA_TEMPLATE = { name: "bienvenida_test", language: "xx", fallbackName: "viajero" };
 
 describe("definición de las tareas", () => {
   const functions = {
@@ -23,6 +30,9 @@ describe("definición de las tareas", () => {
     }),
     metaCapiLeadTask: createMetaCapiLeadTaskFunction({
       channels: { meta: { pixelId: "", capiTokenSecret: "secret:META_CAPI_ACCESS_TOKEN" } },
+    }),
+    whatsappWelcomeTask: createWhatsappWelcomeTaskFunction({
+      channels: { whatsapp: { bsp: "respond_io" } },
     }),
   };
 
@@ -68,6 +78,24 @@ describe("definición de las tareas", () => {
     });
     expect(blankPixel.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
     expect(functions.metaCapiLeadTask.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
+  });
+
+  it("whatsapp.welcome ata solo el token de cloudApi y solo con la bienvenida configurada", () => {
+    const configured = createWhatsappWelcomeTaskFunction({
+      channels: {
+        whatsapp: {
+          bsp: "meta_cloud",
+          cloudApi: WA_CLOUD_API,
+          templates: { welcome: WA_TEMPLATE },
+        },
+      },
+    });
+    expect(configured.__endpoint.secretEnvironmentVariables).toEqual([{ key: "WA_TOKEN_TEST" }]);
+    const noTemplate = createWhatsappWelcomeTaskFunction({
+      channels: { whatsapp: { bsp: "meta_cloud", cloudApi: WA_CLOUD_API } },
+    });
+    expect(noTemplate.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
+    expect(functions.whatsappWelcomeTask.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
   });
 
   it("index.ts exporta cada tarea con el nombre de su cola", () => {
