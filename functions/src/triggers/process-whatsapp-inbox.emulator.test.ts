@@ -67,6 +67,7 @@ function fixture(name = "whatsapp-cloud-delivery-inbound.json"): Buffer {
   return readFileSync(fileURLToPath(new URL(`../../test/fixtures/${name}`, import.meta.url)));
 }
 const STATUSES_FIXTURE = "whatsapp-cloud-delivery-statuses.json";
+const WELCOME_PHONE = "+9900000004"; // hardcoding-ok: teléfono ficticio de prueba
 
 const [TEXT, IMAGE] = createWhatsappBspAdapter("meta_cloud", { appSecret: APP_SECRET })
   .parseDelivery(JSON.parse(fixture().toString("utf8")))
@@ -391,8 +392,7 @@ describe.skipIf(EMULATOR_HOST === "")(
         .create({
           ...doc,
           consentId,
-          // hardcoding-ok: teléfono ficticio de prueba
-          contact: { ...(doc.contact as Record<string, unknown>), phoneE164: "+9900000004" },
+          contact: { ...(doc.contact as Record<string, unknown>), phoneE164: WELCOME_PHONE },
         });
       await db
         .collection(CONSENTS_COLLECTION)
