@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {
   Attribution,
+  CAMPAIGN_CODE_PATTERN,
   ConsentChannel,
   Consent,
   LandingLeadInput,
@@ -214,6 +215,42 @@ describe("Attribution", () => {
         metaCampaignId: "campaign-prueba",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("Attribution.campaignCode", () => {
+  it("acepta mayúsculas, dígitos y guiones hasta 20 caracteres", () => {
+    for (const code of ["GAL-01", "A", "X".repeat(20), "2027-Q1"]) {
+      expect(issuePaths(Attribution, { campaignCode: code })).toEqual([]);
+    }
+  });
+
+  it("rechaza minúsculas, guion inicial, corchetes, vacío y más de 20 caracteres", () => {
+    for (const code of ["gal-01", "-GAL", "[GAL-01]", "", "X".repeat(21), "GAL 01"]) {
+      expect(issuePaths(Attribution, { campaignCode: code })).toEqual(["campaignCode"]);
+    }
+  });
+
+  it("expone la expresión anclada", () => {
+    expect(CAMPAIGN_CODE_PATTERN.source).toBe("^[A-Z0-9][A-Z0-9-]{0,19}$");
+  });
+});
+
+describe("Lead.whatsapp", () => {
+  it("acepta lastInboundAt como Date", () => {
+    expect(issuePaths(Lead, { ...validLead(), whatsapp: { lastInboundAt: AT } })).toEqual([]);
+  });
+
+  it("rechaza lastInboundAt ausente o que no es Date", () => {
+    expect(issuePaths(Lead, { ...validLead(), whatsapp: {} })).toEqual(["whatsapp.lastInboundAt"]);
+    expect(issuePaths(Lead, { ...validLead(), whatsapp: { lastInboundAt: "2026-01-01" } })).toEqual(
+      ["whatsapp.lastInboundAt"],
+    );
+  });
+
+  it("acepta source whatsapp y el canal de consentimiento whatsapp", () => {
+    expect(issuePaths(Lead, { ...validLead(), source: "whatsapp" })).toEqual([]);
+    expect(ConsentChannel.safeParse("whatsapp").success).toBe(true);
   });
 });
 
