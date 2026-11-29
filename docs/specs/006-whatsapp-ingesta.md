@@ -244,7 +244,7 @@ Los _fixtures_ del adaptador ya están en `functions/test/fixtures/whatsapp-clou
 | Aviso de privacidad con la ventana de 24 h ya cerrada                    | `whatsapp.privacyNotice.skipped` (`window_closed`); el primer saliente humano incluye el aviso                                  |
 | Lead de Meta Lead Ads cuyo formulario no menciona WhatsApp               | No lo detecta el motor: requisito de la lista de operación (#23) antes de configurar `templates.welcome`                        |
 | Mensajes fuera de orden                                                  | `lastInboundAt` usa el máximo; `messages/` ordena por `at`. Un estado anterior no pisa uno posterior                            |
-| Contacto con lead abierto, < 24 h desde su último mensaje                | Solo se añade el mensaje; la atribución que le falte al lead se completa sin pisar la existente                                  |
+| Contacto con lead abierto, < 24 h desde su último mensaje                | Solo se añade el mensaje; la atribución que le falte al lead se completa sin pisar la existente                                 |
 | Contacto con lead abierto, ≥ 24 h                                        | Evento `reengaged` (con atribución si trae `referral`)                                                                          |
 | Contacto con lead cerrado (`won`, `lost`, `invalid`) o de hace > 90 días | Lead nuevo (regla de la spec 001)                                                                                               |
 | Lead de landing sin consentimiento `contact`                             | No se envía bienvenida (`skipped`, `no_consent`)                                                                                |
