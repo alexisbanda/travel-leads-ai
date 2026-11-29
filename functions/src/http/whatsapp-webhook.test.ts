@@ -299,19 +299,19 @@ describe("whatsappWebhook · logs sin datos personales", () => {
     const ok = setup();
     await call(ok.handler, signedPost(fixture(INBOUND)));
     const failing = setup({
-      save: async () => Promise.reject(new Error("Viajera Prueba 15550001111")),
+      save: async () => Promise.reject(new Error("Viajera Prueba 12025550123")),
     });
     await call(failing.handler, signedPost(fixture(INBOUND)));
     const bad = setup();
     await call(
       bad.handler,
-      signedPost(Buffer.from(JSON.stringify({ object: "x", from: "15550001111" }))),
+      signedPost(Buffer.from(JSON.stringify({ object: "x", from: "12025550123" }))),
     );
 
     const logs = [...ok.logs, ...failing.logs, ...bad.logs];
     expect(logs.map(([level]) => level)).toEqual(expect.arrayContaining(["info", "error", "warn"]));
     const serialized = JSON.stringify(logs);
-    for (const secret of ["15550001111", "Viajera Prueba", "me interesa el viaje", "GAL-01"]) {
+    for (const secret of ["12025550123", "Viajera Prueba", "me interesa el viaje", "GAL-01"]) {
       expect(serialized).not.toContain(secret);
     }
     expect(failing.logs).toContainEqual([

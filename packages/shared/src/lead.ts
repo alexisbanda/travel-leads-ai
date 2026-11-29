@@ -115,9 +115,25 @@ export const AttributionInput = z.object({
 });
 export type AttributionInput = z.infer<typeof AttributionInput>;
 
+/**
+ * Cuerpo de un código de campaña (sin anclas ni corchetes): mayúsculas, dígitos y guiones,
+ * de 1 a 20 caracteres, sin empezar por guion. `domain/` lo reutiliza para extraer el
+ * código entre corchetes del texto de un mensaje de WhatsApp (spec 006, sección 2).
+ */
+export const CAMPAIGN_CODE_BODY = "[A-Z0-9][A-Z0-9-]{0,19}";
+/** `^[A-Z0-9][A-Z0-9-]{0,19}$`. */
+export const CAMPAIGN_CODE_PATTERN = new RegExp(`^${CAMPAIGN_CODE_BODY}$`);
+
+/** Código de campaña (p. ej. el `[GAL-01]` del `prefill` de WhatsApp de una landing, sin corchetes). */
+export const CampaignCode = z.string().regex(CAMPAIGN_CODE_PATTERN, {
+  message: "código de campaña inválido: mayúsculas, dígitos y guiones, máx. 20",
+});
+export type CampaignCode = z.infer<typeof CampaignCode>;
+
 /** Atribución persistida en el lead. Todo es opcional. */
 export const Attribution = AttributionInput.extend({
   ctwaClid: attributionText.optional(),
+  campaignCode: CampaignCode.optional(),
   landingSlug: z.string().optional(),
   metaAdId: z.string().optional(),
   metaAdsetId: z.string().optional(),
@@ -151,6 +167,13 @@ export const Lead = z.object({
       warnedAt: z.date().optional(),
       /** SLA incumplido: aviso a la agencia enviado u omitido (spec 005). */
       breachedAt: z.date().optional(),
+    })
+    .optional(),
+  /** Estado de la conversación de WhatsApp (spec 006). */
+  whatsapp: z
+    .object({
+      /** Hora del BSP del último mensaje entrante: nunca retrocede. Abre la ventana de 24 h. */
+      lastInboundAt: z.date(),
     })
     .optional(),
   qualification: z

@@ -11,7 +11,7 @@ import {
 } from "./index.js";
 
 const APP_SECRET = "test-app-secret";
-const FROM_WITH_PLUS = "+15550001111"; // hardcoding-ok: número ficticio de pruebas
+const FROM_WITH_PLUS = "+12025550123"; // hardcoding-ok: número ficticio de pruebas
 
 function fixtureRaw(name: string): Buffer {
   return readFileSync(fileURLToPath(new URL(`../../../test/fixtures/${name}`, import.meta.url)));
@@ -34,7 +34,7 @@ function delivery(value: Record<string, unknown>, field = "messages"): Record<st
 }
 
 const message = (extra: Record<string, unknown>) => ({
-  from: "15550001111",
+  from: "12025550123",
   id: "wamid.TEST0009",
   timestamp: "1795000000",
   ...extra,
@@ -49,7 +49,7 @@ describe("meta_cloud · parseDelivery", () => {
       {
         kind: "inbound",
         messageId: "wamid.TEST0001",
-        from: "15550001111",
+        from: "12025550123",
         timestamp: new Date(1795000000 * 1000),
         type: "text",
         text: "Hola, me interesa el viaje [GAL-01]",
@@ -64,7 +64,7 @@ describe("meta_cloud · parseDelivery", () => {
       {
         kind: "inbound",
         messageId: "wamid.TEST0002",
-        from: "15550001111",
+        from: "12025550123",
         timestamp: new Date(1795000060 * 1000),
         type: "image",
         profileName: "Viajera Prueba",
@@ -170,7 +170,7 @@ describe("meta_cloud · parseDelivery", () => {
     ["messages no es array", delivery({ messages: {} })],
     ["timestamp inválido", delivery({ messages: [message({ type: "text", timestamp: "ayer" })] })],
     ["from con +", delivery({ messages: [message({ type: "text", from: FROM_WITH_PLUS })] })],
-    ["sin id", delivery({ messages: [{ from: "15550001111", timestamp: "1", type: "text" }] })],
+    ["sin id", delivery({ messages: [{ from: "12025550123", timestamp: "1", type: "text" }] })],
   ])("lanza WhatsappDeliveryShapeError si %s, sin datos del cuerpo", (_, body) => {
     let error: unknown;
     try {

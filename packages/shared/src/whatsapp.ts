@@ -26,6 +26,91 @@ export type WhatsappMessageType = z.infer<typeof WhatsappMessageType>;
 export const WhatsappDeliveryStatus = z.enum(["sent", "delivered", "read", "failed"]);
 export type WhatsappDeliveryStatus = z.infer<typeof WhatsappDeliveryStatus>;
 
+/**
+ * Subcolección `leads/{leadId}/messages/{messageId}` (`LeadMessage`): resumen de la
+ * conversación. El ID del documento es `whatsappDocId(messageId)`.
+ */
+export const LEAD_MESSAGES_SUBCOLLECTION = "messages";
+/** Máximo de caracteres de `LeadMessage.text`. */
+export const LEAD_MESSAGE_TEXT_MAX = 1000;
+
+/** Sentido de un mensaje: `in` lo escribe el viajero, `out` lo envía el motor o la agencia. */
+export const LeadMessageDirection = z.enum(["in", "out"]);
+export type LeadMessageDirection = z.infer<typeof LeadMessageDirection>;
+
+/** Autor de un mensaje. `traveler` solo en `in`. */
+export const LeadMessageAuthor = z.enum([
+  "traveler",
+  "automation",
+  "agent_draft",
+  "agent_approved",
+  "human",
+]);
+export type LeadMessageAuthor = z.infer<typeof LeadMessageAuthor>;
+
+/** Tipo de un mensaje: los de `WhatsappMessageType` más `template` (plantilla saliente). */
+export const LeadMessageType = z.enum([...WhatsappMessageType.options, "template"] as const);
+export type LeadMessageType = z.infer<typeof LeadMessageType>;
+
+/** Tipos cuyo `text` se guarda; del resto (medios, ubicaciones, contactos) solo el `type`. */
+export const LEAD_MESSAGE_TEXT_TYPES: readonly LeadMessageType[] = [
+  "text",
+  "button",
+  "interactive",
+];
+
+/**
+ * Documento `leads/{leadId}/messages/{messageId}` (spec 006, «Contratos»). No guarda
+ * medios, ubicaciones ni contactos compartidos: solo el `type`. Las plantillas guardan
+ * su nombre (`templateName`), no el texto.
+ */
+export const LeadMessage = z
+  .object({
+    /** `wamid` original (el ID del documento pasa por `whatsappDocId`). */
+    messageId: z.string().min(1),
+    direction: LeadMessageDirection,
+    author: LeadMessageAuthor,
+    type: LeadMessageType,
+    /** Solo en `text`, `button` o `interactive`; recortado a `LEAD_MESSAGE_TEXT_MAX`. */
+    text: z.string().max(LEAD_MESSAGE_TEXT_MAX).optional(),
+    /** Solo (y siempre) en `template`. */
+    templateName: z.string().min(1).optional(),
+    /** Hora del BSP, no la de proceso. */
+    at: z.date(),
+    /** Solo en `out`. */
+    status: WhatsappDeliveryStatus.optional(),
+    /** Solo en `out`. */
+    statusAt: z.date().optional(),
+  })
+  .strict()
+  .superRefine((message, ctx) => {
+    if (message.author === "traveler" && message.direction !== "in") {
+      ctx.addIssue({ code: "custom", path: ["author"], message: "traveler solo en mensajes in" });
+    }
+    if (message.text !== undefined && !LEAD_MESSAGE_TEXT_TYPES.includes(message.type)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["text"],
+        message: "text solo en text, button o interactive",
+      });
+    }
+    if ((message.type === "template") !== (message.templateName !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["templateName"],
+        message: "templateName solo y siempre en template",
+      });
+    }
+    if (message.direction !== "out") {
+      for (const key of ["status", "statusAt"] as const) {
+        if (message[key] !== undefined) {
+          ctx.addIssue({ code: "custom", path: [key], message: `${key} solo en mensajes out` });
+        }
+      }
+    }
+  });
+export type LeadMessage = z.infer<typeof LeadMessage>;
+
 /** Origen del mensaje cuando el viajero llega desde un anuncio o publicación (click-to-WhatsApp). */
 export const WhatsappReferral = z
   .object({

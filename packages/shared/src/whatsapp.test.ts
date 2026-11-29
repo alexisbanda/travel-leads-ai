@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  LEAD_MESSAGE_TEXT_MAX,
+  LEAD_MESSAGES_SUBCOLLECTION,
+  LeadMessage,
   WHATSAPP_INBOUND_INBOX_PREFIX,
   WHATSAPP_INBOX_PREFIX,
   WHATSAPP_STATUS_INBOX_PREFIX,
@@ -15,7 +18,7 @@ import {
 const inbound: WhatsappInboundEvent = {
   kind: "inbound",
   messageId: "wamid.TEST0001",
-  from: "15550001111",
+  from: "12025550123",
   timestamp: new Date("2026-11-20T10:00:00Z"),
   type: "text",
   text: "Hola [GAL-01]",
@@ -59,7 +62,7 @@ describe("WhatsappEvent", () => {
 
   it("exige Date en timestamp y rechaza campos de otro kind", () => {
     expect(WhatsappEvent.safeParse({ ...inbound, timestamp: "1795000000" }).success).toBe(false);
-    expect(WhatsappEvent.safeParse({ ...status, from: "15550001111" }).success).toBe(false);
+    expect(WhatsappEvent.safeParse({ ...status, from: "12025550123" }).success).toBe(false);
   });
 });
 
@@ -129,5 +132,74 @@ describe("whatsappDocId", () => {
     const id = whatsappInboxId({ ...inbound, messageId: "wamid.A/B/C" });
     expect(id).toBe("wa_in_wamid.A_B_C");
     expect(whatsappInboxId({ ...status, messageId: "wamid.A/B" })).toBe("wa_st_wamid.A_B_failed");
+  });
+});
+
+describe("LeadMessage", () => {
+  const at = new Date("2026-11-20T10:00:00Z");
+  const inText = {
+    messageId: "wamid.TEST0001",
+    direction: "in",
+    author: "traveler",
+    type: "text",
+    text: "Hola [GAL-01]",
+    at,
+  };
+  const outTemplate = {
+    messageId: "wamid.OUT0001",
+    direction: "out",
+    author: "automation",
+    type: "template",
+    templateName: "bienvenida_prueba",
+    at,
+    status: "delivered",
+    statusAt: new Date("2026-11-20T10:00:05Z"),
+  };
+  const paths = (value: unknown): string[] => {
+    const result = LeadMessage.safeParse(value);
+    return result.success ? [] : result.error.issues.map((issue) => issue.path.join("."));
+  };
+
+  it("expone la subcolección y el máximo de texto", () => {
+    expect(LEAD_MESSAGES_SUBCOLLECTION).toBe("messages");
+    expect(LEAD_MESSAGE_TEXT_MAX).toBe(1000);
+  });
+
+  it("acepta un entrante de texto, una imagen sin texto y una plantilla saliente con estado", () => {
+    expect(paths(inText)).toEqual([]);
+    const { text: _text, ...image } = inText;
+    expect(paths({ ...image, type: "image" })).toEqual([]);
+    expect(paths(outTemplate)).toEqual([]);
+    expect(paths({ ...inText, direction: "out", author: "agent_approved" })).toEqual([]);
+  });
+
+  it("acepta todos los autores en out salvo traveler", () => {
+    for (const author of ["automation", "agent_draft", "agent_approved", "human"]) {
+      expect(paths({ ...inText, direction: "out", author })).toEqual([]);
+    }
+    expect(paths({ ...inText, direction: "out", author: "traveler" })).toEqual(["author"]);
+  });
+
+  it("rechaza texto de más de 1 000 caracteres y texto en tipos sin contenido", () => {
+    expect(paths({ ...inText, text: "a".repeat(1001) })).toEqual(["text"]);
+    expect(paths({ ...inText, text: "a".repeat(1000) })).toEqual([]);
+    expect(paths({ ...inText, type: "image" })).toEqual(["text"]);
+    expect(paths({ ...outTemplate, text: "Hola" })).toEqual(["text"]);
+  });
+
+  it("exige templateName en template y solo en template", () => {
+    const { templateName: _name, ...noName } = outTemplate;
+    expect(paths(noName)).toEqual(["templateName"]);
+    expect(paths({ ...inText, templateName: "bienvenida_prueba" })).toEqual(["templateName"]);
+  });
+
+  it("rechaza status y statusAt en mensajes in", () => {
+    expect(paths({ ...inText, status: "read", statusAt: at })).toEqual(["status", "statusAt"]);
+  });
+
+  it("rechaza campos desconocidos, tipos fuera de la lista y at que no es Date", () => {
+    expect(paths({ ...inText, phone: "x" })).toEqual([""]);
+    expect(paths({ ...inText, type: "sticker" })).toEqual(["type"]);
+    expect(paths({ ...inText, at: "2026-11-20" })).toEqual(["at"]);
   });
 });

@@ -44,6 +44,7 @@ Solo procesa documentos `wa_*` con `source === "whatsapp"` y `status` ausente o 
 3. Ejecuta `runIngestTransaction` con el marcador de inbox (spec 004). Dentro de la misma transacción:
    - Sin lead abierto con ese `dedupeKey` (90 días): crea lead (`source: "whatsapp"`), consentimiento, `dedupe` y evento `created`.
    - Con lead abierto: **episodio nuevo** si `lead.whatsapp.lastInboundAt` falta o es anterior a 24 h → evento `reengaged` con la atribución nueva. Dentro de las 24 h no hay evento: solo se registra el mensaje.
+   - Atribución que falta: si el mensaje no genera evento (dentro de las 24 h) pero trae atribución y el lead no la tiene, se completa en el lead sin pisar nada: `ctwaClid`, `metaAdId` y `firstTouchAt` juntos solo si el lead no tiene ni `ctwaClid` ni `metaAdId`, y `campaignCode` solo si el lead no tiene ninguno. Así, dos mensajes del mismo remitente procesados en paralelo conservan la atribución del anuncio, cree el lead el mensaje que lo cree.
    - Actualiza `lead.whatsapp.lastInboundAt = max(actual, timestamp del mensaje)`; nunca retrocede.
    - Crea `leads/{leadId}/messages/{messageId}` (resumen, ver «Contratos»). Si ya existe, no lo toca.
    - Marca el inbox `processed` con `leadId`.
@@ -207,10 +208,10 @@ Cambios en `Lead` y `Attribution`:
               "display_phone_number": "15550000000",
               "phone_number_id": "123456789012345"
             },
-            "contacts": [{ "profile": { "name": "Viajera Prueba" }, "wa_id": "15550001111" }],
+            "contacts": [{ "profile": { "name": "Viajera Prueba" }, "wa_id": "12025550123" }],
             "messages": [
               {
-                "from": "15550001111",
+                "from": "12025550123",
                 "id": "wamid.TEST0001",
                 "timestamp": "1795000000",
                 "type": "text",
@@ -243,7 +244,7 @@ Los _fixtures_ del adaptador ya están en `functions/test/fixtures/whatsapp-clou
 | Aviso de privacidad con la ventana de 24 h ya cerrada                    | `whatsapp.privacyNotice.skipped` (`window_closed`); el primer saliente humano incluye el aviso                                  |
 | Lead de Meta Lead Ads cuyo formulario no menciona WhatsApp               | No lo detecta el motor: requisito de la lista de operación (#23) antes de configurar `templates.welcome`                        |
 | Mensajes fuera de orden                                                  | `lastInboundAt` usa el máximo; `messages/` ordena por `at`. Un estado anterior no pisa uno posterior                            |
-| Contacto con lead abierto, < 24 h desde su último mensaje                | Solo se añade el mensaje                                                                                                        |
+| Contacto con lead abierto, < 24 h desde su último mensaje                | Solo se añade el mensaje; la atribución que le falte al lead se completa sin pisar la existente                                 |
 | Contacto con lead abierto, ≥ 24 h                                        | Evento `reengaged` (con atribución si trae `referral`)                                                                          |
 | Contacto con lead cerrado (`won`, `lost`, `invalid`) o de hace > 90 días | Lead nuevo (regla de la spec 001)                                                                                               |
 | Lead de landing sin consentimiento `contact`                             | No se envía bienvenida (`skipped`, `no_consent`)                                                                                |
