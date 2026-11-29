@@ -4,8 +4,16 @@
 import { WhatsappEvent, WhatsappMessageType, type WhatsappReferral } from "@tla/shared";
 import { isValidMetaSignature } from "../../domain/meta-signature.js";
 import {
+  META_GRAPH_API_TIMEOUT_MS,
+  META_GRAPH_API_VERSION,
+  metaGraphApiBaseUrl,
+} from "../meta-graph-api.js";
+import {
   WhatsappDeliveryShapeError,
+  WhatsappSendError,
   type WhatsappBspAdapter,
+  type WhatsappSendErrorInfo,
+  type WhatsappTemplateMessage,
   type WhatsappWebhookHeaders,
 } from "./types.js";
 
@@ -19,6 +27,118 @@ const KNOWN_STATUSES = new Set(["sent", "delivered", "read", "failed"]);
 export interface MetaCloudAdapterDeps {
   /** Secreto de la app de Meta (`channels.whatsapp.webhookSecret`). */
   appSecret: string;
+  /** Token de la Cloud API (`channels.whatsapp.cloudApi.accessTokenSecret`). Solo para enviar. */
+  accessToken?: string;
+  /** `channels.whatsapp.cloudApi.phoneNumberId`. Solo para enviar. */
+  phoneNumberId?: string;
+  fetch?: typeof fetch;
+  /** Para `metaGraphApiBaseUrl` (stub local en el emulador). */
+  env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
+}
+
+/**
+ * Códigos de Meta que significan que el destinatario no puede recibir el mensaje:
+ * 131026 (no entregable: sin WhatsApp, entre otros) y 131030 (no está en la lista de
+ * destinatarios permitidos del número de prueba).
+ */
+export const META_RECIPIENT_REJECTED_CODES: ReadonlySet<number> = new Set([131026, 131030]);
+
+const PHONE_DIGITS = /^[0-9]{7,15}$/;
+const PHONE_NUMBER_ID = /^[0-9]+$/;
+const TRACE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * La Cloud API espera `to` como el `wa_id`: el E.164 sin `+`, solo dígitos. Admite el
+ * E.164 con o sin `+`; devuelve `undefined` si no es un teléfono.
+ */
+export function metaCloudRecipient(to: string): string | undefined {
+  const digits = to.startsWith("+") ? to.slice(1) : to;
+  return PHONE_DIGITS.test(digits) ? digits : undefined;
+}
+
+/** Solo `code`, `error_subcode` y `fbtrace_id` del error de Meta; el resto se descarta. */
+function metaErrorInfo(body: unknown): Omit<WhatsappSendErrorInfo, "status"> {
+  if (!isRecord(body) || !isRecord(body.error)) return {};
+  const { code, error_subcode: subcode, fbtrace_id: traceId } = body.error;
+  return {
+    ...(Number.isInteger(code) && {
+      code: code as number,
+      recipientRejected: META_RECIPIENT_REJECTED_CODES.has(code as number),
+    }),
+    ...(Number.isInteger(subcode) && { subcode: subcode as number }),
+    ...(typeof traceId === "string" && TRACE_ID.test(traceId) && { traceId }),
+  };
+}
+
+/**
+ * `POST /{versión}/{phoneNumberId}/messages` con `type: "template"`. El token va solo en
+ * la cabecera `Authorization`. Los errores llevan el status y los códigos de Meta, nunca
+ * el cuerpo enviado ni la respuesta completa.
+ */
+async function sendMetaCloudTemplate(
+  deps: MetaCloudAdapterDeps,
+  input: WhatsappTemplateMessage,
+): Promise<{ messageId: string }> {
+  const phoneNumberId = deps.phoneNumberId?.trim() ?? "";
+  const accessToken = deps.accessToken?.trim() ?? "";
+  if (!PHONE_NUMBER_ID.test(phoneNumberId) || accessToken === "") {
+    throw new WhatsappSendError("not_configured");
+  }
+  const to = metaCloudRecipient(input.to);
+  if (to === undefined) throw new WhatsappSendError("invalid_recipient");
+
+  const base = metaGraphApiBaseUrl(deps.env ?? process.env);
+  const url = `${base}/${META_GRAPH_API_VERSION}/${phoneNumberId}/messages`;
+  const body = JSON.stringify({
+    messaging_product: "whatsapp",
+    to,
+    type: "template",
+    template: {
+      name: input.name,
+      language: { code: input.language },
+      components: [
+        {
+          type: "body",
+          parameters: input.bodyParams.map((text) => ({ type: "text", text })),
+        },
+      ],
+    },
+  });
+
+  let response: Response;
+  try {
+    response = await (deps.fetch ?? fetch)(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body,
+      signal: AbortSignal.timeout(deps.timeoutMs ?? META_GRAPH_API_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const timedOut =
+      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new WhatsappSendError(timedOut ? "timeout" : "network");
+  }
+
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    json = undefined;
+  }
+  if (!response.ok) {
+    throw new WhatsappSendError("status", { status: response.status, ...metaErrorInfo(json) });
+  }
+  const messages = isRecord(json) ? json.messages : undefined;
+  const messageId = Array.isArray(messages) ? nonEmptyString(messages[0]?.id) : undefined;
+  if (messageId === undefined) {
+    throw new WhatsappSendError("invalid_response", { status: response.status });
+  }
+  return { messageId };
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -176,5 +296,6 @@ export function createMetaCloudAdapter(deps: MetaCloudAdapterDeps): WhatsappBspA
       }
     },
     parseDelivery: parseMetaCloudDelivery,
+    sendTemplate: (input) => sendMetaCloudTemplate(deps, input),
   };
 }

@@ -8,6 +8,8 @@ export {
   createMetaCloudAdapter,
   parseMetaCloudDelivery,
   META_SIGNATURE_HEADER,
+  META_RECIPIENT_REJECTED_CODES,
+  metaCloudRecipient,
 } from "./meta-cloud.js";
 
 /** BSP configurado en `channels.whatsapp.bsp`. */
