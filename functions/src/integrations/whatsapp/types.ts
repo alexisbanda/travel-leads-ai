@@ -56,12 +56,14 @@ export interface WhatsappSendErrorInfo {
   traceId?: string;
   /** El BSP rechazó al destinatario (sin WhatsApp o no permitido). */
   recipientRejected?: boolean;
+  /** El BSP limitó el ritmo de envíos (aunque responda 4xx): reintentable. */
+  rateLimited?: boolean;
 }
 
 /**
  * Fallo al enviar por WhatsApp. Nunca lleva el teléfono, el texto ni el token.
  *
- * - `transient`: conviene reintentar (HTTP 5xx, 429, red o timeout). Si es `false`, el
+ * - `transient`: conviene reintentar (HTTP 5xx, 429, límite de ritmo del BSP, red o timeout). Si es `false`, el
  *   fallo es permanente y reintentar no sirve.
  * - `recipientRejected`: permanente porque el destinatario no es válido (sin WhatsApp o
  *   no permitido en el número de prueba) o `to` no es un E.164. La spec 006 lo registra
@@ -96,7 +98,7 @@ export class WhatsappSendError extends Error {
       kind === "timeout" ||
       (kind === "status" &&
         info.status !== undefined &&
-        (info.status >= 500 || info.status === 429));
+        (info.status >= 500 || info.status === 429 || info.rateLimited === true));
     this.recipientRejected =
       kind === "invalid_recipient" || (!this.transient && info.recipientRejected === true);
     if (info.status !== undefined) this.status = info.status;

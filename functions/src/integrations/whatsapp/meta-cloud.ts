@@ -44,6 +44,13 @@ export interface MetaCloudAdapterDeps {
  */
 export const META_RECIPIENT_REJECTED_CODES: ReadonlySet<number> = new Set([131026, 131030]);
 
+/**
+ * Códigos de Meta de límite de ritmo, que llegan con HTTP 4xx pero se resuelven solos:
+ * 130429 (límite de ritmo de la Cloud API) y 131056 (límite por par emisor-destinatario).
+ * Son reintentables.
+ */
+export const META_RATE_LIMIT_CODES: ReadonlySet<number> = new Set([130429, 131056]);
+
 const PHONE_DIGITS = /^[0-9]{7,15}$/;
 const PHONE_NUMBER_ID = /^[0-9]+$/;
 const TRACE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -65,6 +72,7 @@ function metaErrorInfo(body: unknown): Omit<WhatsappSendErrorInfo, "status"> {
     ...(Number.isInteger(code) && {
       code: code as number,
       recipientRejected: META_RECIPIENT_REJECTED_CODES.has(code as number),
+      rateLimited: META_RATE_LIMIT_CODES.has(code as number),
     }),
     ...(Number.isInteger(subcode) && { subcode: subcode as number }),
     ...(typeof traceId === "string" && TRACE_ID.test(traceId) && { traceId }),

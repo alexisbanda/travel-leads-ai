@@ -9,6 +9,7 @@ export {
   parseMetaCloudDelivery,
   META_SIGNATURE_HEADER,
   META_RECIPIENT_REJECTED_CODES,
+  META_RATE_LIMIT_CODES,
   metaCloudRecipient,
 } from "./meta-cloud.js";
 

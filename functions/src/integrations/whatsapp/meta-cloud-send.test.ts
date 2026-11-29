@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { META_GRAPH_API_VERSION } from "../meta-graph-api.js";
 import {
   createWhatsappBspAdapter,
+  META_RATE_LIMIT_CODES,
   META_RECIPIENT_REJECTED_CODES,
   metaCloudRecipient,
   WhatsappSendError,
@@ -160,6 +161,23 @@ describe("meta_cloud sendTemplate", () => {
       recipientRejected: false,
     });
   });
+
+  it.each([130429, 131056])(
+    "%i (límite de ritmo) con HTTP 4xx → reintentable, sin destinatario rechazado",
+    async (code) => {
+      const { fetchFn } = fakeFetch(() => json(400, { error: { code } }));
+      const error = await sendError(adapter(fetchFn).sendTemplate(INPUT));
+      expect(error).toMatchObject({
+        kind: "status",
+        status: 400,
+        code,
+        transient: true,
+        recipientRejected: false,
+        detail: `whatsapp_${code}`,
+      });
+      expect(META_RATE_LIMIT_CODES.has(code)).toBe(true);
+    },
+  );
 
   it("red caída → reintentable", async () => {
     const { fetchFn } = fakeFetch(() => Promise.reject(new TypeError("fetch failed")));
