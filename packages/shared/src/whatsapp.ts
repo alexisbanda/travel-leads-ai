@@ -116,11 +116,24 @@ export const WHATSAPP_INBOUND_INBOX_PREFIX = "wa_in_";
 export const WHATSAPP_STATUS_INBOX_PREFIX = "wa_st_";
 
 /**
+ * Parte de un ID de documento de Firestore derivada de un `wamid`. Los `wamid` reales van
+ * en base64 y pueden contener `/`, que Firestore no admite en IDs: se sustituye cada `/`
+ * por `_`. Es inyectiva porque el base64 estándar no usa `_`. El `messageId` original se
+ * guarda tal cual dentro de los documentos; esto solo afecta al ID (`inbox/`, `messages/`,
+ * `waOutbound/`).
+ */
+export function whatsappDocId(messageId: string): string {
+  return messageId.replaceAll("/", "_");
+}
+
+/**
  * ID determinista del documento de `inbox` de un evento (sin la colección):
- * `wa_in_{messageId}` o `wa_st_{messageId}_{status}`. Una entrega repetida da el mismo ID.
+ * `wa_in_{messageId}` o `wa_st_{messageId}_{status}`, con el `messageId` pasado por
+ * `whatsappDocId`. Una entrega repetida da el mismo ID.
  */
 export function whatsappInboxId(event: WhatsappEvent): string {
+  const id = whatsappDocId(event.messageId);
   return event.kind === "inbound"
-    ? `${WHATSAPP_INBOUND_INBOX_PREFIX}${event.messageId}`
-    : `${WHATSAPP_STATUS_INBOX_PREFIX}${event.messageId}_${event.status}`;
+    ? `${WHATSAPP_INBOUND_INBOX_PREFIX}${id}`
+    : `${WHATSAPP_STATUS_INBOX_PREFIX}${id}_${event.status}`;
 }

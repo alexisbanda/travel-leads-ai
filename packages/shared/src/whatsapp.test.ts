@@ -5,6 +5,7 @@ import {
   WHATSAPP_STATUS_INBOX_PREFIX,
   WhatsappEvent,
   WhatsappInboxDoc,
+  whatsappDocId,
   whatsappInboxId,
   type WhatsappInboundEvent,
   type WhatsappStatusEvent,
@@ -112,5 +113,21 @@ describe("whatsappInboxId", () => {
   it("los prefijos comparten wa_", () => {
     expect(WHATSAPP_INBOUND_INBOX_PREFIX.startsWith(WHATSAPP_INBOX_PREFIX)).toBe(true);
     expect(WHATSAPP_STATUS_INBOX_PREFIX.startsWith(WHATSAPP_INBOX_PREFIX)).toBe(true);
+  });
+});
+
+describe("whatsappDocId", () => {
+  it("deja igual un wamid sin /", () => {
+    expect(whatsappDocId("wamid.TEST0001")).toBe("wamid.TEST0001");
+  });
+
+  it("sustituye cada / por _ (wamid en base64)", () => {
+    expect(whatsappDocId("wamid.HBgL/TEST+0001/AB==")).toBe("wamid.HBgL_TEST+0001_AB==");
+  });
+
+  it("whatsappInboxId usa el ID seguro y nunca contiene /", () => {
+    const id = whatsappInboxId({ ...inbound, messageId: "wamid.A/B/C" });
+    expect(id).toBe("wa_in_wamid.A_B_C");
+    expect(whatsappInboxId({ ...status, messageId: "wamid.A/B" })).toBe("wa_st_wamid.A_B_failed");
   });
 });
