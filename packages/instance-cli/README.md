@@ -60,6 +60,7 @@ Corren el pipeline real contra la API con los 3 briefs ficticios de `evals/landi
 ## Estructura
 
 - `src/load.ts`: carga reutilizable. `listInstanceDirs`, `loadInstance` (YAML → `InstanceConfig`, errores con ruta), `resolvePacks` y `PackRegistry` (`defaultPackRegistry` usa `@tla/markets` y `@tla/destinations`; los tests inyectan uno propio).
+- `src/landing-content.ts`: lectura y validación pura de `instances/<id>/content/landings/*.json` (`readLandingFiles`, `validateLandingFiles`): esquema `LandingContent`, coincidencia de `slug` con el nombre del archivo y ausencia de colisión con `legalTexts.pages`.
 - `src/validate.ts`: el comando. `validateInstanceDir`, `formatReport` y `runValidate(argv, options)`, que devuelve el código de salida. Se ejecuta con `tsx src/validate.ts`.
 - `src/cli.ts`: utilidades comunes de los comandos (`resolveInstanceById`, `isEntryPoint`, `REPO_ROOT`).
 - `src/build.ts`: `runBuild(argv, options)` y `serializeResolved`. Script `instance:build` (no se llama `build` para que `pnpm build` no lo ejecute).

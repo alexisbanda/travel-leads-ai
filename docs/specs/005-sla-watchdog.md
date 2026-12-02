@@ -1,7 +1,7 @@
 # Spec 005 · Vigilancia del SLA de primera respuesta (`slaWatchdog`)
 
 - **Issue:** #18
-- **Estado:** Aprobada
+- **Estado:** Implementada
 - **Autor:** equipo del motor
 - **Área:** functions
 
@@ -46,11 +46,11 @@ Piezas que ya existen y se reutilizan:
 
 ### `Lead.sla` (`@tla/shared`, doc 02)
 
-| Campo | Tipo | Notas |
-| --- | --- | --- |
+| Campo                 | Tipo       | Notas                                                          |
+| --------------------- | ---------- | -------------------------------------------------------------- |
 | `sla.firstResponseAt` | timestamp? | Ya existe. Lo escribirá el canal de respuesta (épica WhatsApp) |
-| `sla.warnedAt` | timestamp? | **Nuevo.** Aviso al socio enviado u omitido por falta de canal |
-| `sla.breachedAt` | timestamp? | Ya existe. Aviso a la agencia enviado u omitido |
+| `sla.warnedAt`        | timestamp? | **Nuevo.** Aviso al socio enviado u omitido por falta de canal |
+| `sla.breachedAt`      | timestamp? | Ya existe. Aviso a la agencia enviado u omitido                |
 
 ### Eventos del lead
 
@@ -61,7 +61,13 @@ Piezas que ya existen y se reutilizan:
 ```ts
 type NotifyMessage =
   | { kind: "lead_created"; lead: NotifyLeadInput }
-  | { kind: "sla"; level: "warning" | "breach"; lead: SlaNotifyLeadInput; businessMinutes: number; thresholdMinutes: number };
+  | {
+      kind: "sla";
+      level: "warning" | "breach";
+      lead: SlaNotifyLeadInput;
+      businessMinutes: number;
+      thresholdMinutes: number;
+    };
 ```
 
 - `SlaNotifyLeadInput` solo lleva `leadId`, `source` y `contact.name`.
@@ -88,23 +94,23 @@ leadId: 01JD0000000000000000000000
 
 ## Casos límite y errores
 
-| Caso | Comportamiento |
-| --- | --- |
-| Lead creado fuera de horario o en día no hábil | Cuenta desde la siguiente apertura, en `timezone` |
-| Lead creado poco antes del cierre | Los minutos se pausan al cierre y siguen en la apertura siguiente |
-| Cambio de horario de verano en `timezone` | Los minutos hábiles se calculan sobre instantes reales: no se cuenta dos veces ni se pierde una hora |
-| La función se ejecuta varias veces con el mismo lead vencido | Un solo aviso por nivel (`sla.warnedAt` / `sla.breachedAt` y `mail/{id}` determinista) |
-| Se superan los dos umbrales en la misma ejecución | Se envían los dos avisos, primero el del socio |
-| Sin `partner.notify` | El nivel `warning` se omite: aviso en logs, `sla.warnedAt` y evento `sla.warned` (`no_channel`). El nivel `breach` sigue igual |
-| Sin `agency.notify` | El nivel `breach` se omite igual (`no_channel`) |
-| Canal configurado sin implementación | El nivel se omite con `not_implemented` |
-| Falla el envío del aviso | No se marca el lead. Se registra el error y se reintenta en la ejecución siguiente |
-| `config/sla` ausente o inválido | Se usa la configuración resuelta y se registra un error (`config_sla_fallback`) |
-| El lead pasa a `contacted` o recibe `firstResponseAt` | Deja de ser candidato. Los avisos ya enviados no se retiran |
-| Lead `new` con más de 14 días | Fuera de la consulta. Con cualquier horario de al menos un día por semana, los dos niveles ya se han alcanzado antes |
-| Más de 200 candidatos | Se leen en páginas de 200 con cursor, hasta 1.000 por ejecución |
-| Más de 1.000 candidatos | Se procesan los 1.000 más antiguos y se registra un aviso (`candidate_cap`). Los más recientes esperan, así que el aviso indica que hay que revisar el volumen |
-| Lead que no cumple el esquema mínimo | Se omite con un error en logs (`invalid_lead`) y no detiene a los demás |
+| Caso                                                         | Comportamiento                                                                                                                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lead creado fuera de horario o en día no hábil               | Cuenta desde la siguiente apertura, en `timezone`                                                                                                              |
+| Lead creado poco antes del cierre                            | Los minutos se pausan al cierre y siguen en la apertura siguiente                                                                                              |
+| Cambio de horario de verano en `timezone`                    | Los minutos hábiles se calculan sobre instantes reales: no se cuenta dos veces ni se pierde una hora                                                           |
+| La función se ejecuta varias veces con el mismo lead vencido | Un solo aviso por nivel (`sla.warnedAt` / `sla.breachedAt` y `mail/{id}` determinista)                                                                         |
+| Se superan los dos umbrales en la misma ejecución            | Se envían los dos avisos, primero el del socio                                                                                                                 |
+| Sin `partner.notify`                                         | El nivel `warning` se omite: aviso en logs, `sla.warnedAt` y evento `sla.warned` (`no_channel`). El nivel `breach` sigue igual                                 |
+| Sin `agency.notify`                                          | El nivel `breach` se omite igual (`no_channel`)                                                                                                                |
+| Canal configurado sin implementación                         | El nivel se omite con `not_implemented`                                                                                                                        |
+| Falla el envío del aviso                                     | No se marca el lead. Se registra el error y se reintenta en la ejecución siguiente                                                                             |
+| `config/sla` ausente o inválido                              | Se usa la configuración resuelta y se registra un error (`config_sla_fallback`)                                                                                |
+| El lead pasa a `contacted` o recibe `firstResponseAt`        | Deja de ser candidato. Los avisos ya enviados no se retiran                                                                                                    |
+| Lead `new` con más de 14 días                                | Fuera de la consulta. Con cualquier horario de al menos un día por semana, los dos niveles ya se han alcanzado antes                                           |
+| Más de 200 candidatos                                        | Se leen en páginas de 200 con cursor, hasta 1.000 por ejecución                                                                                                |
+| Más de 1.000 candidatos                                      | Se procesan los 1.000 más antiguos y se registra un aviso (`candidate_cap`). Los más recientes esperan, así que el aviso indica que hay que revisar el volumen |
+| Lead que no cumple el esquema mínimo                         | Se omite con un error en logs (`invalid_lead`) y no detiene a los demás                                                                                        |
 
 ## Seguridad y privacidad
 
@@ -115,12 +121,12 @@ leadId: 01JD0000000000000000000000
 
 ## Criterios de aceptación
 
-- [ ] [test] Un lead `new` sin `firstResponseAt`, creado hace 11 minutos dentro del horario, genera un aviso al socio. Si se creó hace 31 minutos, genera un aviso a la agencia y `sla.breachedAt`
-- [ ] [test] Un lead creado fuera del horario mide el tiempo desde la apertura siguiente, en la zona horaria del mercado. Incluye el ejemplo de las 22:10 y un caso con cambio de horario de verano
-- [ ] [test] Cada aviso se envía una sola vez por lead y nivel, aunque la función se ejecute varias veces. Se prueba en el emulador con tres ejecuciones seguidas
-- [ ] [test] Cambiar `config/sla` cambia los umbrales sin redesplegar. Si `config/sla` falta o no es válido, se usa la configuración resuelta
-- [ ] [test] Sin `partner.notify`, el nivel `warning` se omite con aviso en logs y `breach` funciona igual
-- [ ] [test] Los logs y los eventos no llevan datos de contacto
+- [x] [test] Un lead `new` sin `firstResponseAt`, creado hace 11 minutos dentro del horario, genera un aviso al socio. Si se creó hace 31 minutos, genera un aviso a la agencia y `sla.breachedAt`
+- [x] [test] Un lead creado fuera del horario mide el tiempo desde la apertura siguiente, en la zona horaria del mercado. Incluye el ejemplo de las 22:10 y un caso con cambio de horario de verano
+- [x] [test] Cada aviso se envía una sola vez por lead y nivel, aunque la función se ejecute varias veces. Se prueba en el emulador con tres ejecuciones seguidas
+- [x] [test] Cambiar `config/sla` cambia los umbrales sin redesplegar. Si `config/sla` falta o no es válido, se usa la configuración resuelta
+- [x] [test] Sin `partner.notify`, el nivel `warning` se omite con aviso en logs y `breach` funciona igual
+- [x] [test] Los logs y los eventos no llevan datos de contacto
 
 ## Fuera de alcance
 

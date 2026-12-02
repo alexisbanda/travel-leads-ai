@@ -26,9 +26,11 @@ Restricciones:
 ## Decisión
 
 1. **Ahora: opción 1.** Las landings se generan con `pnpm instance:landing:generate`, viven como JSON en `instances/<id>/content/landings/` y se publican con un PR. El contenido sigue en git.
-2. **Siguiente paso: opción 2**, solo cuando un operador que no usa git tenga que crear landings por su cuenta. Requiere antes las vistas previas por PR de la épica #24.
-3. **Opción 3 aplazada.** Se reabre con un ADR nuevo si se cumple alguna de las condiciones de «Cuándo revisar».
-4. **Opción 4 descartada.** Las agencias no escriben landings. Su participación es aportar programas y medios, y en su momento aprobar el resultado. Esa entrada encaja en la ingesta del catálogo (épica #22), no en un editor de landings.
+2. **Siguiente paso: opción 2 ([Spec 007](../specs/007-generacion-landings-formulario-online.md))**, cuando un operador que no usa git ni consola tenga que crear landings por su cuenta desde un formulario online. Requiere antes las vistas previas por PR de la épica #24.
+3. **Opción 3 aplazada, con arquitectura de la opción 2 preparada para escalar a ella sin reescritura.** Para que el paso de la opción 2 (formulario GitOps en GitHub) a la opción 3 (panel web propio) sea incremental:
+   - El contrato de entrada del formulario (`BriefFrontMatter` + hechos del producto) y el pipeline puro de generación y guardrails (`parseBrief`, `buildPrompt`, `assembleLanding`, `checkContentGuardrails`) se mantienen desacoplados del transporte (CLI, GitHub Action o futura Cloud Function).
+   - La fuente de lectura de `apps/landings` (`loadLandings` en `apps/landings/lib/content.ts`) sigue siendo una única fachada de servidor, de modo que en el futuro pueda leer indistintamente del sistema de archivos (`instances/<id>/content/landings/*.json`) o de una colección `landings/{slug}` en Firestore desde el servidor (respetando la regla 4).
+4. **Opción 4 descartada.** Las agencias no escriben landings directamente sin supervisión del socio del mercado. Su participación es aportar programas y medios, y en su momento aprobar el resultado. Esa entrada encaja en la ingesta del catálogo (épica #22) o como borrador enviado a la cola de revisión del socio, nunca como publicación directa.
 
 ## Consecuencias
 

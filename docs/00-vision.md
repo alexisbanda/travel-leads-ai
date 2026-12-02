@@ -17,18 +17,20 @@ Cada combinación agencia × destino × mercado es una **instancia** (doc 11). E
 
 ## Actores
 
-| Actor | Papel |
-| --- | --- |
-| Agencia receptiva | Opera en el destino. Cotiza, contrata, cobra y opera los viajes. Aporta catálogo y material real |
+| Actor              | Papel                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Agencia receptiva  | Opera en el destino. Cotiza, contrata, cobra y opera los viajes. Aporta catálogo y material real                             |
 | Socio de marketing | Opera en el mercado emisor. Contenido, campañas, primer contacto y calificación. Factura servicios de marketing a la agencia |
-| Viajero | Persona del mercado emisor interesada en viajar al destino |
-| Motor | Este repositorio: infraestructura común a todas las instancias |
+| Viajero            | Persona del mercado emisor interesada en viajar al destino                                                                   |
+| Motor              | Este repositorio: infraestructura común a todas las instancias                                                               |
 
 ## Alcance del motor
 
 **Dentro**
 
-- Landings, registro de leads, integración con Meta, WhatsApp y CRM.
+- **Generador de landings con IA** (`instance:landing:generate`) y plantilla Next.js optimizada para conversión, SEO y GEO (`JSON-LD`, `llms.txt`), alimentada por los programas de la agencia.
+- **Captación y atención en redes sociales (Facebook e Instagram):** operación de las páginas de marca del mercado emisor; en fase inicial (**Fase A**) respuesta a comentarios y mensajes directos (Instagram DM / Messenger) con derivación rápida a WhatsApp o a la landing del tour con código de campaña, escalable (**Fase B**) a ingesta directa vía webhook e integración con el agente de calificación en bandeja omnicanal.
+- Registro de leads propio, integración con Meta (Lead Ads, Click to WhatsApp, Pixel + Conversions API), WhatsApp Business y CRM.
 - Agente de calificación (asistido) y agente de propuestas (borrador interno).
 - Catálogo estructurado y servidor MCP.
 - Medición de punta a punta con conversiones offline.
@@ -54,13 +56,13 @@ Las obligaciones concretas (protección de datos, venta de viajes, transparencia
 
 ## Métricas de éxito de un piloto (3 meses por instancia)
 
-| Métrica | Definición |
-| --- | --- |
-| CPL | Coste publicitario / leads registrados |
-| % calificados | Leads con fechas, personas y producto definidos / leads |
+| Métrica                     | Definición                                                   |
+| --------------------------- | ------------------------------------------------------------ |
+| CPL                         | Coste publicitario / leads registrados                       |
+| % calificados               | Leads con fechas, personas y producto definidos / leads      |
 | Tiempo de primera respuesta | Mediana entre `createdAt` y primer mensaje humano o asistido |
-| % cotizados | Leads con cotización enviada / leads calificados |
-| % ventas | Ventas / leads calificados |
-| Coste por venta | Coste publicitario / ventas atribuidas |
+| % cotizados                 | Leads con cotización enviada / leads calificados             |
+| % ventas                    | Ventas / leads calificados                                   |
+| Coste por venta             | Coste publicitario / ventas atribuidas                       |
 
 Los objetivos numéricos se fijan por instancia con los datos históricos que aporte la agencia.

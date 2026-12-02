@@ -2,22 +2,20 @@
 
 Tipos y esquemas **Zod** compartidos entre landings, functions y el servidor MCP. Es la única fuente de verdad del modelo de datos.
 
-> Estado: `LeadStatus`, los esquemas de configuración (`InstanceConfig`, `MarketPack`, `DestinationPack`), la configuración resuelta (`ResolvedInstanceConfig`) y los documentos `config/*` listos; el resto (`attribution`, `consent`, `catalog`, `events`) está pendiente.
+> Estado: esquemas de leads (`Lead`, `LeadStatus`, `LeadSource`, `Attribution`, `AttributionInput`, `LandingLeadInput`, `Consent`, `LeadEvent`, `Sale`), configuración (`InstanceConfig`, `MarketPack`, `DestinationPack`, `ResolvedInstanceConfig`, documentos `config/*`) y contenido de landings (`LandingContent`) listos; queda pendiente el esquema del catálogo (`catalog`).
 
 ## Compilación y consumo
 
 `pnpm --filter @tla/shared build` compila `src/` a `dist/` (con declaraciones). Node y el build de `functions` consumen `dist/index.js`; vitest y `tsx --conditions=source` (ver `instance-cli`) resuelven directamente `src/index.ts` mediante la condición de exports `source`, sin necesitar `dist/` en local.
 
-## Contenido previsto
+## Estructura
 
 ```
 packages/shared/src/
-├── lead.ts          # LeadSchema, LeadStatus, LeadSource
+├── lead.ts          # Lead, LeadStatus, LeadSource, Attribution, AttributionInput, LandingLeadInput, Consent, LeadEvent, Sale
 ├── whatsapp.ts      # WhatsappEvent, WhatsappInboxDoc (inbox/wa_*) y whatsappInboxId (spec 006)
-├── attribution.ts   # UTMs, fbclid, gclid, event_id
-├── consent.ts       # Consentimiento RGPD
-├── catalog.ts       # Tour, Departure, PriceGuidance
-├── events.ts        # Taxonomía de eventos de medición
+├── landing/
+│   └── landing-content.ts   # LandingContent (instances/<id>/content/landings/*.json)
 ├── instance/
 │   ├── primitives.ts        # Validadores comunes: país, moneda, idioma, zona horaria, secret:NOMBRE, E.164…
 │   ├── instance-config.ts   # InstanceConfig (instances/<id>/instance.yaml)

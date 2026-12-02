@@ -8,39 +8,41 @@ Las agencias receptivas de destinos como Ecuador, Perú o Colombia dependen de i
 
 ## Usuarios
 
-| Usuario | Qué necesita | Con qué frecuencia usa el producto |
-| --- | --- | --- |
-| Viajero (mercado emisor) | Información fiable sobre el destino y un primer contacto en su idioma, con número local y en su horario | Puntual, cuando planifica un viaje |
-| Socio de marketing (mercado) | Captar leads con contenido y campañas, atender el primer contacto, calificar y saber qué campañas generan ventas | Diario |
-| Agencia receptiva (destino) | Recibir leads calificados y listos para cotizar, con un resumen, y que nadie se quede sin respuesta | Diario |
-| Tech lead del motor | Abrir y operar instancias por configuración, sin tocar el código del motor | Semanal |
+| Usuario                      | Qué necesita                                                                                                     | Con qué frecuencia usa el producto |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Viajero (mercado emisor)     | Información fiable sobre el destino y un primer contacto en su idioma, con número local y en su horario          | Puntual, cuando planifica un viaje |
+| Socio de marketing (mercado) | Captar leads con contenido y campañas, atender el primer contacto, calificar y saber qué campañas generan ventas | Diario                             |
+| Agencia receptiva (destino)  | Recibir leads calificados y listos para cotizar, con un resumen, y que nadie se quede sin respuesta              | Diario                             |
+| Tech lead del motor          | Abrir y operar instancias por configuración, sin tocar el código del motor                                       | Semanal                            |
 
 ## Flujos principales
 
-1. **Lead desde una landing.** Un viajero llega desde un anuncio o una publicación con UTMs, ve una landing de producto, deja sus datos con consentimiento y recibe una pantalla de gracias con botón a WhatsApp. El lead queda registrado con su atribución, se deduplica, se envía al CRM, se avisa a la agencia y se informa a Meta del evento `Lead`.
-2. **Lead desde WhatsApp (Click to WhatsApp).** El anuncio abre WhatsApp con el número local del mercado. El lead se registra con su atribución, y el agente de calificación propone respuestas que una persona aprueba (modo asistido) hasta tener fechas, personas, presupuesto y producto. Entonces pasa a calificado y se entrega a la agencia.
-3. **Venta y conversión offline.** La agencia cotiza y cierra en su CRM. Al marcar el deal como ganado, el registro actualiza el lead, crea la venta y la devuelve a Meta como conversión `Purchase`, para optimizar campañas y calcular comisiones.
-4. **Vigilancia del tiempo de respuesta.** Si un lead nuevo no recibe respuesta dentro del horario del mercado, se avisa primero al socio y, si sigue sin respuesta, a la agencia.
-5. **Abrir una instancia.** El tech lead combina un pack de mercado, un pack de destino y un `instance.yaml`, lo valida y obtiene la configuración resuelta que usan landings, funciones y agentes.
+1. **Generación de landings de producto con IA.** A partir de un programa de la agencia (un brief corto con días, segmento, precio orientativo y hechos del tour), el operador genera con `pnpm instance:landing:generate` una landing completa en el idioma y tono del mercado, validada contra los guardrails legales (sin promesas de disponibilidad ni precios cerrados) y con SEO/GEO (`JSON-LD` y `llms.txt`). Nace en `draft: true`, se le añaden fotos/vídeo reales y se publica en minutos.
+2. **Interacción en páginas de Facebook e Instagram (Fase A → escalable a Fase B).** El socio gestiona las páginas de marca en el mercado emisor. En **Fase A**, cada comentario o mensaje directo (Instagram DM / Facebook Messenger) recibe respuesta inmediata en tono local y se deriva con enlace trazable a WhatsApp (con código de campaña en el `prefill`) o a la landing del producto (con UTMs), concentrando la calificación en un único flujo. En **Fase B**, el motor se conecta vía webhook omnicanal a los DMs de Instagram y Messenger para que el agente de calificación asista las respuestas directamente desde la misma bandeja.
+3. **Lead desde una landing.** Un viajero llega desde un anuncio o una publicación con UTMs, ve una landing de producto, deja sus datos con consentimiento y recibe una pantalla de gracias con botón a WhatsApp. El lead queda registrado con su atribución, se deduplica, se envía al CRM, se avisa a la agencia y se informa a Meta del evento `Lead`.
+4. **Lead desde WhatsApp (Click to WhatsApp o derivado de redes).** El anuncio o enlace desde Instagram/Facebook abre WhatsApp con el número local del mercado. El lead se registra con su atribución, y el agente de calificación propone respuestas que una persona aprueba (modo asistido) hasta tener fechas, personas, presupuesto y producto. Entonces pasa a calificado y se entrega a la agencia.
+5. **Venta y conversión offline.** La agencia cotiza y cierra en su CRM. Al marcar el deal como ganado, el registro actualiza el lead, crea la venta y la devuelve a Meta como conversión `Purchase`, para optimizar campañas y calcular comisiones.
+6. **Vigilancia del tiempo de respuesta.** Si un lead nuevo no recibe respuesta dentro del horario del mercado, se avisa primero al socio y, si sigue sin respuesta, a la agencia.
+7. **Abrir una instancia.** El tech lead combina un pack de mercado, un pack de destino y un `instance.yaml`, lo valida y obtiene la configuración resuelta que usan landings, funciones y agentes.
 
 ## Glosario del dominio
 
-| Término | Significa |
-| --- | --- |
-| Agencia receptiva | Agencia del país de destino que cotiza, contrata, cobra y opera los viajes |
-| Socio de marketing | Persona o empresa del mercado emisor que capta y califica viajeros y factura servicios de marketing a la agencia |
-| Mercado emisor | País de donde salen los viajeros (España en `ec-es`) |
-| Destino | País donde la agencia opera los viajes (Ecuador en `ec-es`) |
-| Instancia | Una combinación agencia × destino × mercado con su propia configuración y sus propios proyectos (`ec-es`) |
-| Pack de mercado | Configuración reutilizable de un mercado: idioma, moneda, régimen legal, región de datos, aviso de IA |
-| Pack de destino | Configuración reutilizable de un destino: regiones, temporadas, requisitos de entrada por mercado |
-| Lead | Viajero interesado que dejó sus datos o escribió por WhatsApp |
-| Lead calificado | Lead con fechas, número de personas y producto definidos |
-| Atribución | De qué anuncio, campaña o publicación vino un lead (UTMs, `fbclid`, `ctwa_clid`) |
-| Conversión offline | Venta cerrada fuera de la web que se devuelve a Meta para medir y optimizar campañas |
-| SLA de primera respuesta | Tiempo máximo para contestar a un lead nuevo dentro del horario del mercado |
-| Modo asistido | El agente de IA propone y una persona aprueba antes de enviar |
-| Precio orientativo | Rango de precio informativo, nunca vinculante, con el aviso del pack de mercado |
+| Término                  | Significa                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Agencia receptiva        | Agencia del país de destino que cotiza, contrata, cobra y opera los viajes                                       |
+| Socio de marketing       | Persona o empresa del mercado emisor que capta y califica viajeros y factura servicios de marketing a la agencia |
+| Mercado emisor           | País de donde salen los viajeros (España en `ec-es`)                                                             |
+| Destino                  | País donde la agencia opera los viajes (Ecuador en `ec-es`)                                                      |
+| Instancia                | Una combinación agencia × destino × mercado con su propia configuración y sus propios proyectos (`ec-es`)        |
+| Pack de mercado          | Configuración reutilizable de un mercado: idioma, moneda, régimen legal, región de datos, aviso de IA            |
+| Pack de destino          | Configuración reutilizable de un destino: regiones, temporadas, requisitos de entrada por mercado                |
+| Lead                     | Viajero interesado que dejó sus datos o escribió por WhatsApp                                                    |
+| Lead calificado          | Lead con fechas, número de personas y producto definidos                                                         |
+| Atribución               | De qué anuncio, campaña o publicación vino un lead (UTMs, `fbclid`, `ctwa_clid`)                                 |
+| Conversión offline       | Venta cerrada fuera de la web que se devuelve a Meta para medir y optimizar campañas                             |
+| SLA de primera respuesta | Tiempo máximo para contestar a un lead nuevo dentro del horario del mercado                                      |
+| Modo asistido            | El agente de IA propone y una persona aprueba antes de enviar                                                    |
+| Precio orientativo       | Rango de precio informativo, nunca vinculante, con el aviso del pack de mercado                                  |
 
 ## Qué no es
 
@@ -66,8 +68,8 @@ Las agencias receptivas de destinos como Ecuador, Perú o Colombia dependen de i
 
 1. **Configuración de instancias.** Que una instancia se defina y valide solo con configuración (pack de mercado, pack de destino e `instance.yaml`) y el motor lea siempre la configuración resuelta. Alcance: esquema `InstanceConfig`, `instance:validate`, `instance:build`, `instance:seed`, packs `es` y `ec`, completar `instances/ec-es`. No incluye el despliegue automatizado por instancia.
 2. **Registro de leads.** Registrar cada lead de cualquier origen una sola vez, con atribución y consentimiento, y orquestar lo que pasa después. Alcance: ingesta desde landing (spec 001), webhook de Meta Lead Ads, deduplicación, máquina de estados, orquestación tras la creación (CRM, aviso a la agencia, evento `Lead` en Meta) y vigilancia del SLA. No incluye WhatsApp ni la venta.
-3. **Landings.** Captar viajeros con landings por producto que conviertan y midan bien. Alcance: plantilla con contenido por instancia, componentes, formulario con App Check y consentimiento, cookies y tracking (GTM, Pixel, UTMs), datos estructurados, sitemap y `llms.txt`. No incluye el contenido definitivo de cada producto.
-4. **WhatsApp y agente de calificación.** Atender el primer contacto por WhatsApp y calificar con ayuda de IA en modo asistido. Alcance: webhook del proveedor de WhatsApp, lead con atribución de Click to WhatsApp, agente de calificación con guardrails, filtro de datos personales y evals. No incluye el modo autónomo.
+3. **Landings y generador con IA.** Captar viajeros con landings por producto que conviertan y midan bien, y poder crear nuevas variantes en minutos desde un brief con `instance:landing:generate` (Claude + guardrails de contenido + evals). Alcance: generador CLI con guardrails, plantilla Next.js con contenido por instancia, componentes, formulario con App Check y consentimiento, cookies y tracking (GTM, Pixel, UTMs), datos estructurados, sitemap y `llms.txt`. No incluye el contenido definitivo de cada producto.
+4. **WhatsApp, redes sociales y agente de calificación.** Atender el primer contacto por WhatsApp (incluyendo el tráfico derivado desde comentarios y DMs de Instagram y Facebook en Fase A, escalable a bandeja omnicanal en Fase B) y calificar con ayuda de IA en modo asistido. Alcance: protocolo de derivación desde redes sociales con código de campaña, webhook del proveedor de WhatsApp, lead con atribución de Click to WhatsApp, agente de calificación con guardrails, filtro de datos personales y evals. No incluye el modo autónomo.
 5. **Medición y conversión offline.** Ver el embudo completo hasta la venta y devolver las ventas a Meta. Alcance: webhook del CRM, venta y conversión `Purchase`, exportación a BigQuery, vistas de embudo, SLA y comisiones, y panel. No incluye el informe de comisiones automatizado a la agencia.
 6. **Catálogo y propuestas.** Dar al agente y a la agencia un catálogo estructurado de tours con precios orientativos. Alcance: esquema e ingesta del catálogo desde los programas de la agencia, servidor MCP de solo lectura y agente de propuestas (borrador interno para la agencia). No incluye disponibilidad ni reservas.
 7. **Operación de la instancia ec-es.** Dejar listas las cuentas, los textos legales y el contenido que el piloto necesita fuera del código. Alcance: proyecto de producción, línea española y WhatsApp Business, cuentas de Meta, GTM y GA4, dominio y correo, encargo legal, elección de CRM y proveedor de WhatsApp, perfiles de público, guía de marca, perfiles en redes y calendario editorial, prueba de punta a punta y lanzamiento del piloto. No lo resuelve un agente de código.

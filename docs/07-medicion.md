@@ -6,46 +6,47 @@ Saber, para cada euro invertido, cuántos leads, cuántos calificados y cuántas
 
 ## Convención de UTMs
 
-| Parámetro | Valores | Ejemplo |
-| --- | --- | --- |
-| `utm_source` | `meta` · `tiktok` · `google` · `whatsapp` · `creator` · `organic` | `meta` |
-| `utm_medium` | `paid` · `social` · `referral` · `email` | `paid` |
-| `utm_campaign` | `<año><mes>_<producto>_<segmento>` | `2611_galapagos_couple` (ejemplo `ec-es`) |
-| `utm_content` | `<formato>_<gancho>_<variante>` | `reel_precio-real_b` |
-| `utm_term` | Audiencia o palabra clave | `lookalike-buyers-1` |
+| Parámetro      | Valores                                                           | Ejemplo                                   |
+| -------------- | ----------------------------------------------------------------- | ----------------------------------------- |
+| `utm_source`   | `meta` · `tiktok` · `google` · `whatsapp` · `creator` · `organic` | `meta`                                    |
+| `utm_medium`   | `paid` · `social` · `referral` · `email`                          | `paid`                                    |
+| `utm_campaign` | `<año><mes>_<producto>_<segmento>`                                | `2611_galapagos_couple` (ejemplo `ec-es`) |
+| `utm_content`  | `<formato>_<gancho>_<variante>`                                   | `reel_precio-real_b`                      |
+| `utm_term`     | Audiencia o palabra clave                                         | `lookalike-buyers-1`                      |
 
 Todo en minúsculas, sin espacios ni tildes. La junior mantiene una hoja de UTMs generados.
 
 ## Taxonomía de eventos
 
-| Evento | Dónde | Destinos |
-| --- | --- | --- |
-| `page_view` | Landing | GA4 |
-| `view_tour` | Landing (scroll al itinerario) | GA4, Pixel `ViewContent` |
-| `click_whatsapp` | CTA | GA4, Pixel `Contact` |
-| `generate_lead` | Formulario enviado | GA4, Pixel + CAPI `Lead` (mismo `eventId`) |
-| `lead_qualified` | Backend | CAPI evento personalizado `QualifiedLead` |
-| `quote_sent` | CRM → backend | BigQuery |
-| `purchase` | CRM → backend | CAPI `Purchase` (offline) con valor |
+| Evento           | Dónde                          | Destinos                                   |
+| ---------------- | ------------------------------ | ------------------------------------------ |
+| `page_view`      | Landing                        | GA4                                        |
+| `view_tour`      | Landing (scroll al itinerario) | GA4, Pixel `ViewContent`                   |
+| `click_whatsapp` | CTA                            | GA4, Pixel `Contact`                       |
+| `generate_lead`  | Formulario enviado             | GA4, Pixel + CAPI `Lead` (mismo `eventId`) |
+| `lead_qualified` | Backend                        | CAPI evento personalizado `QualifiedLead`  |
+| `quote_sent`     | CRM → backend                  | BigQuery                                   |
+| `purchase`       | CRM → backend                  | CAPI `Purchase` (offline) con valor        |
 
 Optimizar campañas hacia `QualifiedLead` en cuanto haya volumen suficiente, y hacia `Purchase` cuando lo haya; no quedarse en `Lead`.
 
 ## Conversions API
 
-- Envío desde Functions con `META_CAPI_ACCESS_TOKEN`.
-- Datos de usuario siempre **hasheados con SHA-256** (email, teléfono E.164 sin `+`, nombre) y solo si el consentimiento lo permite.
-- Incluir `fbc`, `fbp`, `client_ip_address` y `client_user_agent` cuando existan; `ctwa_clid` para Click to WhatsApp.
+- Envío del evento `Lead` desde `metaCapiLeadTask` (`functions/src/tasks/`, [spec 003](specs/003-on-lead-created.md#metacapilead)) al píxel de `channels.meta.pixelId` usando el secreto referenciado en `channels.meta.capiTokenSecret`.
+- Datos de usuario (`em`, `ph`) normalizados y **hasheados con SHA-256**, enviados **solo si el lead tiene el consentimiento de `marketing` concedido y no retirado** ([doc 11](11-instancias-y-configuracion.md#meta-conversions-api)).
+- Sin consentimiento de `marketing`, el evento se envía solo con `fbc`/`fbp` si existen (o `user_data` vacío). Por minimización de datos, `metaCapiLeadTask` nunca envía IP, _user agent_ ni nombre. Para Click to WhatsApp y conversiones offline (`Purchase`) se incluirá `ctwa_clid` cuando exista.
+- En `dev`, el parámetro opcional `META_CAPI_TEST_EVENT_CODE` permite validar eventos en el Administrador de eventos de Meta (nunca en `prod`).
 - Revisar en el Administrador de eventos la calidad de coincidencia (EMQ) cada semana.
 
 ## BigQuery y paneles
 
 Dataset `analytics` en `infra.bigqueryLocation` de la instancia (`EU` en mercados europeos), alimentado por la extensión de Firestore. Vistas:
 
-| Vista | Uso |
-| --- | --- |
-| `v_funnel_daily` | Leads, calificados, cotizados, ventas por día y campaña |
-| `v_sla` | Mediana y p90 de primera respuesta, incumplimientos |
-| `v_commissions` | Ventas atribuidas, importe, comisión, estado de pago |
+| Vista             | Uso                                                      |
+| ----------------- | -------------------------------------------------------- |
+| `v_funnel_daily`  | Leads, calificados, cotizados, ventas por día y campaña  |
+| `v_sla`           | Mediana y p90 de primera respuesta, incumplimientos      |
+| `v_commissions`   | Ventas atribuidas, importe, comisión, estado de pago     |
 | `v_agent_quality` | Resultado de borradores del agente por versión de prompt |
 
 El coste publicitario se importa desde Meta (exportación diaria o conector) para calcular CPL y coste por venta.

@@ -11,18 +11,19 @@
 
 ## Componentes
 
-| Componente | Tecnología | Responsabilidad |
-| --- | --- | --- |
-| Landings | Next.js en App Hosting | Captación, tracking, SEO/GEO |
-| Ingesta | Cloud Functions HTTPS | Webhooks de Meta, WhatsApp, formularios |
-| Registro de leads | Firestore | Fuente de verdad de leads, eventos y consentimientos |
-| Orquestación | Triggers Firestore + Cloud Tasks | Enriquecer, reenviar, notificar, CAPI |
-| SLA | Cloud Scheduler | Alertas de leads sin respuesta |
-| Agentes | Functions + API de Claude / Gemini | Calificación y propuestas |
-| Catálogo | Firestore + servidor MCP en Cloud Run | Tours, salidas, requisitos, precios orientativos |
-| CRM | HubSpot o Pipedrive | Pipeline comercial de la agencia |
-| WhatsApp | Cloud API de Meta detrás de un adaptador de BSP ([ADR 0007](adr/0007-whatsapp-cloud-api-adaptador.md)) | API de mensajes y plantillas; bandeja del modo asistido por decidir (#58) |
-| Analítica | BigQuery + Looker Studio | Embudo, atribución, comisiones |
+| Componente               | Tecnología                                                                                             | Responsabilidad                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landings y Generador IA  | Next.js en App Hosting + CLI `instance:landing:generate` (Claude)                                      | Generación asistida de landings desde briefs de producto con guardrails, captación, tracking, SEO/GEO                                          |
+| Redes sociales (FB / IG) | Páginas de marca + Meta Suite / BSP                                                                    | Fase A: atención de comentarios y DMs con derivación trazable a WhatsApp o landing. Fase B: webhook omnicanal hacia `inbox/` y agente asistido |
+| Ingesta                  | Cloud Functions HTTPS                                                                                  | Webhooks de Meta, WhatsApp, formularios                                                                                                        |
+| Registro de leads        | Firestore                                                                                              | Fuente de verdad de leads, eventos y consentimientos                                                                                           |
+| Orquestación             | Triggers Firestore + Cloud Tasks                                                                       | Enriquecer, reenviar, notificar, CAPI                                                                                                          |
+| SLA                      | Cloud Scheduler                                                                                        | Alertas de leads sin respuesta                                                                                                                 |
+| Agentes                  | Functions + API de Claude / Gemini                                                                     | Calificación y propuestas                                                                                                                      |
+| Catálogo                 | Firestore + servidor MCP en Cloud Run                                                                  | Tours, salidas, requisitos, precios orientativos                                                                                               |
+| CRM                      | HubSpot o Pipedrive                                                                                    | Pipeline comercial de la agencia                                                                                                               |
+| WhatsApp                 | Cloud API de Meta detrás de un adaptador de BSP ([ADR 0007](adr/0007-whatsapp-cloud-api-adaptador.md)) | API de mensajes y plantillas; bandeja del modo asistido por decidir (#58)                                                                      |
+| Analítica                | BigQuery + Looker Studio                                                                               | Embudo, atribución, comisiones                                                                                                                 |
 
 ## Flujo 1 · Lead desde landing
 
@@ -59,6 +60,13 @@ sequenceDiagram
 4. El agente de calificación propone respuestas (modo asistido). Una persona las aprueba en la bandeja del BSP.
 5. Al completar la calificación → `status: qualified` → se reenvía a CRM y agencia.
 
+## Flujo 2b · Interacción en páginas de Facebook e Instagram (Comentarios y DMs)
+
+Muchos viajeros reaccionan a un reel, post o anuncio comentando en la publicación o enviando un Mensaje Directo (Instagram DM / Facebook Messenger) antes de pulsar un anuncio o rellenar un formulario:
+
+1. **Fase A (Derivación rápida a WhatsApp o Landing — Piloto):** El socio opera la página de Facebook y el perfil de Instagram de la marca en el mercado emisor. Los comentarios y mensajes directos se atienden con respuesta rápida (manual o automatización de bienvenida en Meta/BSP) que resuelve la primera duda con tono local y entrega un enlace directo a WhatsApp (`wa.me` con código de campaña en el `prefill`, p. ej. `[IG-DM-GAL01]`) o a la landing del producto con UTMs (`utm_source=instagram&utm_medium=social_dm`). Así toda la calificación y el registro del consentimiento convergen en un único embudo trazable.
+2. **Fase B (Canal omnicanal integrado en el motor — Escalado):** El proveedor omnicanal (BSP) o el webhook de Meta Messaging entrega los DMs de Instagram y Messenger a `inbox/`. El agente de calificación sugiere respuestas en modo asistido bajo los mismos guardrails que en WhatsApp y, al recoger teléfono/email y consentimiento, consolida el documento en `leads/{leadId}` con `dedupeKey` unificado.
+
 ## Flujo 3 · Venta y conversión offline
 
 1. El vendedor de la agencia mueve el deal a **Ganado** en el CRM.
@@ -68,26 +76,26 @@ sequenceDiagram
 
 ## Decisiones clave
 
-| ADR | Decisión |
-| --- | --- |
-| [0001](adr/0001-firebase-typescript.md) | Firebase + TypeScript como stack único |
-| [0002](adr/0002-crm-saas.md) | CRM SaaS en vez de CRM propio |
-| [0003](adr/0003-registro-leads-propio.md) | Registro de leads propio como fuente de verdad |
-| [0004](adr/0004-catalogo-mcp.md) | Catálogo estructurado expuesto por MCP |
-| [0005](adr/0005-agentes-modo-asistido.md) | Agentes en modo asistido al inicio |
-| [0006](adr/0006-motor-generico-instancias.md) | Motor genérico con instancias configurables |
+| ADR                                           | Decisión                                       |
+| --------------------------------------------- | ---------------------------------------------- |
+| [0001](adr/0001-firebase-typescript.md)       | Firebase + TypeScript como stack único         |
+| [0002](adr/0002-crm-saas.md)                  | CRM SaaS en vez de CRM propio                  |
+| [0003](adr/0003-registro-leads-propio.md)     | Registro de leads propio como fuente de verdad |
+| [0004](adr/0004-catalogo-mcp.md)              | Catálogo estructurado expuesto por MCP         |
+| [0005](adr/0005-agentes-modo-asistido.md)     | Agentes en modo asistido al inicio             |
+| [0006](adr/0006-motor-generico-instancias.md) | Motor genérico con instancias configurables    |
 
 ## Proyectos y regiones (por instancia)
 
 Cada instancia despliega esta arquitectura completa en **sus propios proyectos** (doc 11).
 
-| Recurso | Valor |
-| --- | --- |
-| Proyectos | `tla-<id>-dev`, `tla-<id>-prod`, nuevos y separados de cualquier otro proyecto |
-| Firestore | `infra.region` de la instancia, modo nativo. **La región no se puede cambiar después.** |
+| Recurso                           | Valor                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Proyectos                         | `tla-<id>-dev`, `tla-<id>-prod`, nuevos y separados de cualquier otro proyecto                   |
+| Firestore                         | `infra.region` de la instancia, modo nativo. **La región no se puede cambiar después.**          |
 | Functions / Cloud Run / Scheduler | `infra.region` (o la más cercana permitida por el pack de mercado si el servicio no existe allí) |
-| BigQuery dataset | `infra.bigqueryLocation` (`EU` para mercados europeos) |
-| Presupuesto | Alertas de facturación al 50 %, 90 % y 100 % |
+| BigQuery dataset                  | `infra.bigqueryLocation` (`EU` para mercados europeos)                                           |
+| Presupuesto                       | Alertas de facturación al 50 %, 90 % y 100 %                                                     |
 
 Ejemplo `ec-es`: `europe-southwest1` (Madrid) y BigQuery `EU`.
 

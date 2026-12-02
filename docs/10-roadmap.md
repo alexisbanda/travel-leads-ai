@@ -54,15 +54,16 @@ gantt
 - BSP conectado; `whatsappWebhook`; plantillas aprobadas.
 - Guion de calificación humano (documento).
 - Agente de calificación en modo asistido + guardrails + evals iniciales.
-- Catálogo: esquema y script de ingesta *(bloqueado por los programas de la agencia)*.
+- Catálogo: esquema y script de ingesta _(bloqueado por los programas de la agencia)_.
 
-## M3 · Contenido (semanas 2–5, en paralelo)
+## M3 · Contenido y Redes Sociales (semanas 2–5, en paralelo)
 
 - Perfiles de los cuatro públicos y ejes de contenido.
-- Guía de marca *(bloqueado por el logo)*.
+- Guía de marca _(bloqueado por el logo)_.
 - Guía de grabación para los guías de la agencia.
+- Generación de landings por producto con `pnpm instance:landing:generate` a partir de los briefs del catálogo.
 - Flujo de producción con IA y calendario editorial.
-- Perfiles en Instagram, Facebook y TikTok; primeras publicaciones orgánicas.
+- Perfiles en Instagram, Facebook y TikTok; primeras publicaciones orgánicas y protocolo de **Fase A** en redes (respuesta a comentarios y DMs en Instagram/Facebook con derivación trazable a WhatsApp o landing).
 
 ## M4 · Medición y QA (semana 5)
 
@@ -81,6 +82,7 @@ gantt
 ## Más adelante
 
 - Segunda instancia (otro mercado para la misma agencia, p. ej. `ec-de` o `ec-us`, u otra agencia en `ec-es-<sufijo>`) para validar que el motor no tiene nada fijo de la primera.
+- **Fase B de redes sociales (omnicanal):** ingesta directa de Instagram DM y Facebook Messenger en el motor para calificación asistida por el agente desde la misma bandeja.
 - Agente de calificación en modo autónomo (si las evals y los datos lo respaldan).
 - Contenido SEO/GEO de larga duración y YouTube.
 - Ofrecer el motor a otros receptivos: separar `instances/` en repositorios privados por cliente (ADR 0006).
