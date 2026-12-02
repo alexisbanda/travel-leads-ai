@@ -21,6 +21,7 @@ import {
   type TaskEnqueuer,
 } from "../integrations/task-queue.js";
 import {
+  whatsappSendSettings,
   whatsappWelcomeSettings,
   type WhatsappWelcomeConfig,
 } from "../integrations/whatsapp/index.js";
@@ -150,11 +151,15 @@ export interface OnLeadCreatedConfig {
   channels: { meta: { pixelId: string }; whatsapp: WhatsappWelcomeConfig };
 }
 
-/** `LeadTasksConfig` de la instancia: decide aquí si la bienvenida de WhatsApp está activa. */
+/**
+ * `LeadTasksConfig` de la instancia: decide aquí si la bienvenida de WhatsApp (adaptador,
+ * `cloudApi` y plantilla) y el aviso de privacidad (adaptador y `cloudApi`) están activos.
+ */
 export function leadTasksConfig(config: OnLeadCreatedConfig): LeadTasksConfig {
   return {
     channels: { meta: { pixelId: config.channels.meta.pixelId } },
     whatsappWelcome: whatsappWelcomeSettings(config.channels.whatsapp) !== undefined,
+    whatsappPrivacyNotice: whatsappSendSettings(config.channels.whatsapp) !== undefined,
   };
 }
 

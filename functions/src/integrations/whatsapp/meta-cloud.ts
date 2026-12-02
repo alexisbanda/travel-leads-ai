@@ -14,6 +14,7 @@ import {
   type WhatsappBspAdapter,
   type WhatsappSendErrorInfo,
   type WhatsappTemplateMessage,
+  type WhatsappTextMessage,
   type WhatsappWebhookHeaders,
 } from "./types.js";
 
@@ -83,39 +84,26 @@ function metaErrorInfo(body: unknown): Omit<WhatsappSendErrorInfo, "status"> {
 }
 
 /**
- * `POST /{versión}/{phoneNumberId}/messages` con `type: "template"`. El token va solo en
- * la cabecera `Authorization`. Los errores llevan el status y los códigos de Meta, nunca
- * el cuerpo enviado ni la respuesta completa.
+ * `POST /{versión}/{phoneNumberId}/messages` con el mensaje `content` (`type` y su objeto).
+ * El token va solo en la cabecera `Authorization`. Los errores llevan el status y los
+ * códigos de Meta, nunca el cuerpo enviado ni la respuesta completa.
  */
-async function sendMetaCloudTemplate(
+async function postMetaCloudMessage(
   deps: MetaCloudAdapterDeps,
-  input: WhatsappTemplateMessage,
+  recipient: string,
+  content: JsonRecord,
 ): Promise<{ messageId: string }> {
   const phoneNumberId = deps.phoneNumberId?.trim() ?? "";
   const accessToken = deps.accessToken?.trim() ?? "";
   if (!PHONE_NUMBER_ID.test(phoneNumberId) || accessToken === "") {
     throw new WhatsappSendError("not_configured");
   }
-  const to = metaCloudRecipient(input.to);
+  const to = metaCloudRecipient(recipient);
   if (to === undefined) throw new WhatsappSendError("invalid_recipient");
 
   const base = metaGraphApiBaseUrl(deps.env ?? process.env);
   const url = `${base}/${META_GRAPH_API_VERSION}/${phoneNumberId}/messages`;
-  const body = JSON.stringify({
-    messaging_product: "whatsapp",
-    to,
-    type: "template",
-    template: {
-      name: input.name,
-      language: { code: input.language },
-      components: [
-        {
-          type: "body",
-          parameters: input.bodyParams.map((text) => ({ type: "text", text })),
-        },
-      ],
-    },
-  });
+  const body = JSON.stringify({ messaging_product: "whatsapp", to, ...content });
 
   let response: Response;
   try {
@@ -150,6 +138,37 @@ async function sendMetaCloudTemplate(
     throw new WhatsappSendError("invalid_response", { status: response.status });
   }
   return { messageId };
+}
+
+/** Plantilla aprobada (`type: "template"`) con los parámetros del cuerpo en orden. */
+function sendMetaCloudTemplate(
+  deps: MetaCloudAdapterDeps,
+  input: WhatsappTemplateMessage,
+): Promise<{ messageId: string }> {
+  return postMetaCloudMessage(deps, input.to, {
+    type: "template",
+    template: {
+      name: input.name,
+      language: { code: input.language },
+      components: [
+        {
+          type: "body",
+          parameters: input.bodyParams.map((text) => ({ type: "text", text })),
+        },
+      ],
+    },
+  });
+}
+
+/** Texto libre (`type: "text"`) con vista previa de enlaces. */
+function sendMetaCloudText(
+  deps: MetaCloudAdapterDeps,
+  input: WhatsappTextMessage,
+): Promise<{ messageId: string }> {
+  return postMetaCloudMessage(deps, input.to, {
+    type: "text",
+    text: { body: input.text, preview_url: true },
+  });
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -308,5 +327,6 @@ export function createMetaCloudAdapter(deps: MetaCloudAdapterDeps): WhatsappBspA
     },
     parseDelivery: parseMetaCloudDelivery,
     sendTemplate: (input) => sendMetaCloudTemplate(deps, input),
+    sendText: (input) => sendMetaCloudText(deps, input),
   };
 }

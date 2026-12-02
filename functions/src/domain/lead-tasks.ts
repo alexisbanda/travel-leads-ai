@@ -23,6 +23,12 @@ export interface LeadTasksConfig {
    * (`whatsappWelcomeSettings` en `integrations/whatsapp`); por defecto, `false`.
    */
   whatsappWelcome?: boolean;
+  /**
+   * La instancia puede enviar texto por WhatsApp (aviso de privacidad): BSP con adaptador
+   * y `cloudApi` con `phoneNumberId`; no depende de las plantillas. Lo calcula
+   * `whatsappSendSettings` en `integrations/whatsapp`; por defecto, `false`.
+   */
+  whatsappPrivacyNotice?: boolean;
 }
 
 /** Lo que se lee del lead recién creado para decidir sus tareas. */
@@ -33,6 +39,9 @@ export interface LeadTaskTarget {
 
 /** Orígenes que reciben la bienvenida de WhatsApp. En `whatsapp` el viajero ya escribió. */
 export const WHATSAPP_WELCOME_SOURCES: readonly LeadSource[] = ["landing", "meta_lead_ad"];
+
+/** Orígenes que reciben el aviso de privacidad por WhatsApp: no han visto ningún formulario. */
+export const WHATSAPP_PRIVACY_NOTICE_SOURCES: readonly LeadSource[] = ["whatsapp"];
 
 const LeadTaskTargetSchema = Lead.pick({ source: true, contact: true });
 
@@ -50,6 +59,9 @@ export function leadTaskTarget(data: unknown): LeadTaskTarget | undefined {
  * - `whatsapp.welcome`: con `whatsappWelcome`, si el lead tiene teléfono y viene de
  *   `landing` o `meta_lead_ad`. El consentimiento `contact` lo comprueba el handler
  *   (`skipped`, `no_consent`), que es quien lee `consents/`. Sin lead, no se activa.
+ * - `whatsapp.privacyNotice`: con `whatsappPrivacyNotice`, si el lead viene de `whatsapp`
+ *   (nunca de `landing` ni `meta_lead_ad`, que ya vieron el aviso junto al formulario). La
+ *   ventana de 24 h y el teléfono los comprueba el handler. Sin lead, no se activa.
  */
 export function activeLeadTasks(config: LeadTasksConfig, lead?: LeadTaskTarget): LeadTaskAction[] {
   const actions: LeadTaskAction[] = ["crm.upsert", "agency.notify"];
@@ -62,6 +74,13 @@ export function activeLeadTasks(config: LeadTasksConfig, lead?: LeadTaskTarget):
     lead.contact.phoneE164 !== ""
   ) {
     actions.push("whatsapp.welcome");
+  }
+  if (
+    config.whatsappPrivacyNotice === true &&
+    lead !== undefined &&
+    WHATSAPP_PRIVACY_NOTICE_SOURCES.includes(lead.source)
+  ) {
+    actions.push("whatsapp.privacyNotice");
   }
   return actions;
 }

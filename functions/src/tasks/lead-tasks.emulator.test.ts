@@ -20,6 +20,7 @@ import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappPrivacyNoticeHandler,
   createWhatsappWelcomeHandler,
   type LeadTaskDeps,
 } from "./handlers.js";
@@ -221,5 +222,108 @@ describe.skipIf(EMULATOR_HOST === "")("tareas de un lead contra el emulador de F
     expect(message.get("text")).toBeUndefined();
     expect(message.get("statusAt")).toBeInstanceOf(Timestamp);
     expect(await eventTypes(leadId)).toEqual(["whatsapp.welcome.succeeded"]);
+  });
+  it("whatsapp.privacyNotice: lead de whatsapp → waOutbound, messages/ automation y evento con textVersion; sigue new y sin sla", async () => {
+    // Datos ficticios: teléfono, wamid y textos de prueba (en runtime salen del pack).
+    const PHONE = "+9900000005"; // hardcoding-ok: teléfono ficticio de prueba
+    const NOTICE = "Aviso ficticio de privacidad.";
+    const leadId = ulid();
+    const doc = fakeLeadDoc(leadId);
+    const { email: _email, ...contact } = doc.contact as Record<string, unknown>;
+    await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .create({
+        ...doc,
+        source: "whatsapp",
+        contact: { ...contact, phoneE164: PHONE },
+        whatsapp: { lastInboundAt: new Date(Date.now() - 60_000) },
+      });
+    const wamid = `wamid.FICTICIO/priv-${leadId}=`;
+    const sent: unknown[] = [];
+    const handler = createWhatsappPrivacyNoticeHandler({
+      ...deps,
+      whatsapp: () => ({
+        adapter: {
+          sendText: async (input) => {
+            sent.push(input);
+            return { messageId: wamid };
+          },
+        },
+        notice: { privacyNotice: NOTICE, domain: "agencia.example.test", privacyPageSlug: "x" },
+        textVersion: "v-test-1",
+      }),
+    });
+    await handler({ leadId });
+    await handler({ leadId }); // reintento tras un éxito: no reenvía
+
+    const text = `${NOTICE}\n\nhttps://agencia.example.test/legal/x`;
+    expect(sent).toEqual([{ to: PHONE, text }]);
+    const docId = whatsappDocId(wamid);
+    const index = await db.collection(WHATSAPP_OUTBOUND_COLLECTION).doc(docId).get();
+    expect(index.get("leadId")).toBe(leadId);
+    const message = await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .collection(LEAD_MESSAGES_SUBCOLLECTION)
+      .doc(docId)
+      .get();
+    expect(message.data()).toMatchObject({
+      messageId: wamid,
+      direction: "out",
+      author: "automation",
+      type: "text",
+      text,
+      status: "sent",
+    });
+    const events = await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .collection(LEAD_EVENTS_SUBCOLLECTION)
+      .get();
+    expect(events.docs.map((d) => [d.get("type"), d.get("textVersion"), d.get("detail")])).toEqual([
+      ["whatsapp.privacyNotice.succeeded", "v-test-1", undefined],
+    ]);
+    const lead = await db.collection(LEADS_COLLECTION).doc(leadId).get();
+    expect(lead.get("status")).toBe("new");
+    expect(lead.get("sla")).toBeUndefined();
+    expect(lead.get("sla.firstResponseAt")).toBeUndefined();
+  });
+
+  it("whatsapp.privacyNotice: ventana cerrada → skipped window_closed, sin messages/ ni envío", async () => {
+    const PHONE = "+9900000006"; // hardcoding-ok: teléfono ficticio de prueba
+    const leadId = ulid();
+    const doc = fakeLeadDoc(leadId);
+    await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .create({
+        ...doc,
+        source: "whatsapp",
+        contact: { ...(doc.contact as Record<string, unknown>), phoneE164: PHONE },
+        whatsapp: { lastInboundAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+      });
+    const sent: unknown[] = [];
+    await createWhatsappPrivacyNoticeHandler({
+      ...deps,
+      whatsapp: () => ({
+        adapter: {
+          sendText: async (input) => {
+            sent.push(input);
+            return { messageId: "wamid.NO" };
+          },
+        },
+        notice: { privacyNotice: "Aviso ficticio.", domain: "", privacyPageSlug: "x" },
+        textVersion: "v-test-1",
+      }),
+    })({ leadId });
+    expect(sent).toEqual([]);
+    const messages = await db
+      .collection(LEADS_COLLECTION)
+      .doc(leadId)
+      .collection(LEAD_MESSAGES_SUBCOLLECTION)
+      .get();
+    expect(messages.empty).toBe(true);
+    expect(await eventTypes(leadId)).toEqual(["whatsapp.privacyNotice.skipped"]);
   });
 });

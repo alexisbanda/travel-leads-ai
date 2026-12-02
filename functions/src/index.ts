@@ -8,6 +8,7 @@ import {
   createAgencyNotifyTaskFunction,
   createCrmUpsertTaskFunction,
   createMetaCapiLeadTaskFunction,
+  createWhatsappPrivacyNoticeTaskFunction,
   createWhatsappWelcomeTaskFunction,
 } from "./tasks/lead-task-functions.js";
 import { createOnLeadCreatedFunction } from "./triggers/on-lead-created.js";
@@ -38,6 +39,7 @@ export const crmUpsertTask = createCrmUpsertTaskFunction(config);
 export const agencyNotifyTask = createAgencyNotifyTaskFunction(config);
 export const metaCapiLeadTask = createMetaCapiLeadTaskFunction(config);
 export const whatsappWelcomeTask = createWhatsappWelcomeTaskFunction(config);
+export const whatsappPrivacyNoticeTask = createWhatsappPrivacyNoticeTaskFunction(config);
 
 // SLA de primera respuesta cada 5 minutos (docs/specs/005-sla-watchdog.md).
 export const slaWatchdog = createSlaWatchdogFunction(config);

@@ -12,12 +12,14 @@ import {
   WhatsappSendError,
   type WhatsappSendErrorInfo,
   type WhatsappTemplateMessage,
+  type WhatsappTextMessage,
 } from "../integrations/whatsapp/index.js";
 import { fakeLeadDoc, TEST_LEAD_ID, TEST_NOW } from "./fake-lead.js";
 import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappPrivacyNoticeHandler,
   createWhatsappWelcomeHandler,
   type LeadTaskDeps,
   type MetaCapiSender,
@@ -657,6 +659,235 @@ describe("whatsapp.welcome", () => {
     expect(t.logs[0]).toMatchObject({
       level: "error",
       fields: { leadId: TEST_LEAD_ID, wamid: WAMID, detail: "TypeError" },
+    });
+    await handler(payload);
+    expect(wa.sent).toHaveLength(1);
+    piiFree(t.logs, t.events);
+  });
+});
+
+describe("whatsapp.privacyNotice", () => {
+  // Datos ficticios: nunca datos reales de leads (AGENTS.md). Los textos legales salen del
+  // pack de mercado en runtime.
+  const PHONE = "+9900000004"; // hardcoding-ok: teléfono ficticio de prueba
+  const WAMID = "wamid.FICTICIO/priv=";
+  const NOTICE = "Aviso ficticio de privacidad.";
+  const DOMAIN = "agencia.example.test";
+  const URL = `https://${DOMAIN}/legal/politica-test`;
+  const HOUR = 60 * 60 * 1000;
+
+  /** Lead de WhatsApp; `lastInboundAt: null` lo deja sin `whatsapp.lastInboundAt`. */
+  function whatsappLead(
+    lastInboundAt: Date | null = TEST_NOW,
+    contact: Record<string, unknown> = { phoneE164: PHONE },
+  ) {
+    const doc = fakeLeadDoc();
+    const { email: _email, ...base } = doc.contact as Record<string, unknown>;
+    return {
+      [TEST_LEAD_ID]: {
+        ...doc,
+        source: "whatsapp",
+        contact: { ...base, ...contact },
+        ...(lastInboundAt !== null && { whatsapp: { lastInboundAt } }),
+      },
+    };
+  }
+
+  function fakeSender(
+    domain = DOMAIN,
+    result: () => Promise<{ messageId: string }> = async () => ({ messageId: WAMID }),
+  ) {
+    const sent: WhatsappTextMessage[] = [];
+    const sender = {
+      adapter: {
+        sendText: async (input: WhatsappTextMessage) => {
+          sent.push(input);
+          return result();
+        },
+      },
+      notice: { privacyNotice: NOTICE, domain, privacyPageSlug: "politica-test" },
+      textVersion: "v-test-1",
+    };
+    return { sent, whatsapp: () => sender };
+  }
+
+  function piiFree(logs: unknown, events: unknown) {
+    const text = JSON.stringify({ logs, events });
+    for (const forbidden of ["9900000004", "Persona", "Ficticia", NOTICE]) {
+      expect(text).not.toContain(forbidden);
+    }
+  }
+
+  it("envía el aviso con el enlace y escribe índice, mensaje automation y evento con textVersion", async () => {
+    const t = setup(whatsappLead(new Date(TEST_NOW.getTime() - HOUR)));
+    const wa = fakeSender();
+    await createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload);
+
+    const text = `${NOTICE}\n\n${URL}`;
+    expect(wa.sent).toEqual([{ to: PHONE, text }]);
+    expect(t.outbound).toHaveLength(1);
+    const { write } = t.outbound[0]!;
+    expect(LeadMessage.parse(write.message)).toEqual({
+      messageId: WAMID,
+      direction: "out",
+      author: "automation",
+      type: "text",
+      text,
+      at: TEST_NOW,
+      status: "sent",
+      statusAt: TEST_NOW,
+    });
+    expect(WhatsappOutboundIndex.parse(write.index)).toEqual({
+      leadId: TEST_LEAD_ID,
+      sentAt: TEST_NOW,
+      expiresAt: new Date(TEST_NOW.getTime() + 30 * 24 * HOUR),
+    });
+    expect(write.event).toEqual({
+      type: "whatsapp.privacyNotice.succeeded",
+      actor: "system",
+      at: TEST_NOW,
+      textVersion: "v-test-1",
+    });
+    expect(t.types()).toEqual(["whatsapp.privacyNotice.succeeded"]);
+    expect(t.logs).toEqual([
+      {
+        level: "info",
+        message: "lead task",
+        fields: {
+          action: "whatsapp.privacyNotice",
+          leadId: TEST_LEAD_ID,
+          outcome: "succeeded",
+          wamid: WAMID,
+        },
+      },
+    ]);
+    piiFree(t.logs, t.events);
+  });
+
+  it("sin brand.domain: envía solo el aviso y registra detail no_privacy_url", async () => {
+    const t = setup(whatsappLead());
+    const wa = fakeSender("");
+    await createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent).toEqual([{ to: PHONE, text: NOTICE }]);
+    expect(t.outbound[0]?.write.message.text).toBe(NOTICE);
+    expect(t.outbound[0]?.write.event).toEqual({
+      type: "whatsapp.privacyNotice.succeeded",
+      actor: "system",
+      at: TEST_NOW,
+      detail: "no_privacy_url",
+      textVersion: "v-test-1",
+    });
+  });
+
+  it.each([
+    ["justo a las 24 h", new Date(TEST_NOW.getTime() - 24 * HOUR)],
+    ["hace 3 días", new Date(TEST_NOW.getTime() - 72 * HOUR)],
+    ["sin lastInboundAt", null],
+  ])("ventana cerrada (%s) → skipped window_closed sin llamar al adaptador", async (_c, at) => {
+    const t = setup(whatsappLead(at));
+    const wa = fakeSender();
+    await createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent).toEqual([]);
+    expect(t.outbound).toEqual([]);
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.privacyNotice.skipped", "window_closed"],
+    ]);
+  });
+
+  it("ya enviado (hay succeeded): no reenvía ni añade eventos", async () => {
+    const t = setup(whatsappLead());
+    const wa = fakeSender();
+    const handler = createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa });
+    await handler(payload);
+    await handler(payload);
+    expect(wa.sent).toHaveLength(1);
+    expect(t.types()).toEqual(["whatsapp.privacyNotice.succeeded"]);
+  });
+
+  it("sin teléfono → skipped no_phone; sin envío configurado → skipped not_configured", async () => {
+    const t = setup(whatsappLead(TEST_NOW, { email: "qa@example.test" }));
+    const wa = fakeSender();
+    await createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload);
+    expect(wa.sent).toEqual([]);
+    const u = setup(whatsappLead());
+    await createWhatsappPrivacyNoticeHandler({ ...u.deps, whatsapp: () => null })(payload);
+    expect([...t.events, ...u.events].map((e) => e.event.detail)).toEqual([
+      "no_phone",
+      "not_configured",
+    ]);
+  });
+
+  it("lead inválido → failed invalid_lead", async () => {
+    const t = setup({ [TEST_LEAD_ID]: { leadId: TEST_LEAD_ID } });
+    await createWhatsappPrivacyNoticeHandler({ ...t.deps, ...fakeSender() })(payload);
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.privacyNotice.failed", "invalid_lead"],
+    ]);
+  });
+
+  it("131026 (destinatario rechazado) → skipped con el código, sin reintento", async () => {
+    const t = setup(whatsappLead());
+    const wa = fakeSender(DOMAIN, async () => {
+      throw new WhatsappSendError("status", { status: 400, code: 131026, recipientRejected: true });
+    });
+    await expect(
+      createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload),
+    ).resolves.toBeUndefined();
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.privacyNotice.skipped", "whatsapp_131026"],
+    ]);
+    expect(t.outbound).toEqual([]);
+    piiFree(t.logs, t.events);
+  });
+
+  it.each([
+    ["HTTP 500", new WhatsappSendError("status", { status: 500 }), "whatsapp_http_500"],
+    ["HTTP 429", new WhatsappSendError("status", { status: 429 }), "whatsapp_http_429"],
+    ["red caída", new WhatsappSendError("network"), "whatsapp_network"],
+  ])("%s → failed y re-lanza para reintentar", async (_case, error, detail) => {
+    const t = setup(whatsappLead());
+    const wa = fakeSender(DOMAIN, async () => {
+      throw error;
+    });
+    await expect(createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload)).rejects.toBe(
+      error,
+    );
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.privacyNotice.failed", detail],
+    ]);
+  });
+
+  it("otro 4xx de Meta → failed sin reintento", async () => {
+    const t = setup(whatsappLead());
+    const wa = fakeSender(DOMAIN, async () => {
+      throw new WhatsappSendError("status", { status: 400, code: 132001 });
+    });
+    await expect(
+      createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa })(payload),
+    ).resolves.toBeUndefined();
+    expect(t.events.map((e) => [e.event.type, e.event.detail])).toEqual([
+      ["whatsapp.privacyNotice.failed", "whatsapp_132001"],
+    ]);
+  });
+
+  it("enviado pero el lote falla: no re-lanza, log con wamid y succeeded not_recorded con textVersion", async () => {
+    const t = setup(whatsappLead());
+    t.failures.saveWhatsappOutbound = true;
+    const wa = fakeSender();
+    const handler = createWhatsappPrivacyNoticeHandler({ ...t.deps, ...wa });
+    await expect(handler(payload)).resolves.toBeUndefined();
+    expect(t.events.map((e) => e.event)).toEqual([
+      {
+        type: "whatsapp.privacyNotice.succeeded",
+        actor: "system",
+        at: TEST_NOW,
+        detail: "not_recorded",
+        textVersion: "v-test-1",
+      },
+    ]);
+    expect(t.logs[0]).toMatchObject({
+      level: "error",
+      fields: { action: "whatsapp.privacyNotice", leadId: TEST_LEAD_ID, wamid: WAMID },
     });
     await handler(payload);
     expect(wa.sent).toHaveLength(1);
