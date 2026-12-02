@@ -8,7 +8,7 @@ export type WhatsappWebhookHeaders = Record<string, string | undefined>;
  * Adaptador de un BSP de WhatsApp. El webhook solo habla con esta interfaz: cada BSP
  * verifica su firma y normaliza sus entregas a `WhatsappEvent`.
  *
- * Envío: `sendTemplate` (#80). `sendText` (aviso de privacidad) llega con #81.
+ * Envío: `sendTemplate` (bienvenida, #80) y `sendText` (aviso de privacidad, #81).
  */
 export interface WhatsappBspAdapter {
   /** Comprueba la firma de la entrega sobre el cuerpo crudo. Nunca lanza. */
@@ -24,7 +24,19 @@ export interface WhatsappBspAdapter {
    * (`wamid`). Lanza `WhatsappSendError` en cualquier fallo.
    */
   sendTemplate(input: WhatsappTemplateMessage): Promise<{ messageId: string }>;
-  // sendText(input: { to: string; text: string }): Promise<{ messageId: string }>; → #81
+  /**
+   * Envía un texto libre (con vista previa de enlaces). Solo dentro de la ventana de 24 h:
+   * quien llama lo comprueba antes con `isServiceWindowOpen` (spec 006, sección 5). `to`
+   * es el teléfono en E.164, con o sin `+`. Devuelve el ID del mensaje del BSP (`wamid`).
+   * Lanza `WhatsappSendError` en cualquier fallo.
+   */
+  sendText(input: WhatsappTextMessage): Promise<{ messageId: string }>;
+}
+
+/** Texto libre a enviar dentro de la ventana de 24 h. */
+export interface WhatsappTextMessage {
+  to: string;
+  text: string;
 }
 
 /** Plantilla a enviar: nombre y código de idioma en el BSP, y parámetros del cuerpo. */

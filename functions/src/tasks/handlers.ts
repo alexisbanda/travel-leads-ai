@@ -9,9 +9,11 @@
 import {
   Consent,
   Lead,
+  LEAD_MESSAGE_TEXT_MAX,
   Ulid,
   WHATSAPP_OUTBOUND_TTL_MS,
   type LeadEvent,
+  type LeadMessage,
   type WhatsappTemplateRef,
 } from "@tla/shared";
 import { buildCapiLeadEvent, type CapiLeadEvent } from "../domain/capi-lead-event.js";
@@ -23,6 +25,11 @@ import {
   type LeadTaskOutcome,
 } from "../domain/lead-tasks.js";
 import type { CrmAdapter } from "../integrations/crm/index.js";
+import { isServiceWindowOpen } from "../domain/service-window.js";
+import {
+  buildWhatsappPrivacyNotice,
+  type PrivacyNoticeSource,
+} from "../domain/whatsapp-privacy-notice.js";
 import { welcomeFirstName } from "../domain/whatsapp-welcome.js";
 import { MetaCapiError } from "../integrations/meta-capi.js";
 import type { NotifierResolution } from "../integrations/notifier/index.js";
@@ -90,6 +97,8 @@ function leadIdFrom(payload: unknown): string | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+type TaskRunner = ReturnType<typeof taskRunner>;
+
 function taskRunner(action: LeadTaskAction, deps: LeadTaskDeps) {
   const fields = (
     leadId: string,
@@ -105,6 +114,8 @@ function taskRunner(action: LeadTaskAction, deps: LeadTaskDeps) {
   });
 
   return {
+    action,
+
     /** leadId y datos del lead, o `undefined` si no hay nada que hacer (sin reintento). */
     async load(payload: unknown) {
       const leadId = leadIdFrom(payload);
@@ -306,14 +317,9 @@ function whatsappLogFields(error: WhatsappSendError): ProviderLogFields {
  * - Ya hay un `whatsapp.welcome.succeeded`: no reenvía (reintento tras un éxito).
  * - Sin teléfono: `skipped` (`no_phone`); sin consentimiento `contact` vigente (o sin
  *   documento de consentimiento): `skipped` (`no_consent`). En ambos casos no llama al BSP.
- * - Éxito: índice `waOutbound/`, saliente en `messages/` y evento `succeeded` en un lote.
- * - Destinatario rechazado (sin WhatsApp, no permitido o `to` inválido): `skipped` con
- *   el código, sin reintento.
- * - 5xx, 429, límite de ritmo, red o timeout: `failed` y re-lanza (Cloud Tasks reintenta).
- * - Otro error del BSP: `failed` sin reintento.
- * - Si el envío salió pero el lote falla, no re-lanza: un reintento reenviaría la
- *   plantilla. Lo deja en el log (con el `wamid`) e intenta el evento `succeeded` con
- *   `detail: "not_recorded"`.
+ * - Envío y registro con `deliverWhatsapp`: éxito en un lote, destinatario rechazado
+ *   `skipped`, 5xx/429/red `failed` con reintento, otro error del BSP `failed` sin él, y
+ *   `succeeded` con `not_recorded` si el lote falla tras enviar.
  */
 export function createWhatsappWelcomeHandler(
   deps: LeadTaskDeps & { whatsapp: () => WhatsappWelcomeSender | null },
@@ -349,61 +355,168 @@ export function createWhatsappWelcomeHandler(
     }
 
     const { template } = sender;
-    let messageId: string;
-    try {
-      ({ messageId } = await sender.adapter.sendTemplate({
-        to,
-        name: template.name,
-        language: template.language,
-        bodyParams: [welcomeFirstName(lead.data.contact.name, template.fallbackName)],
-      }));
-    } catch (error) {
-      if (error instanceof WhatsappSendError) {
-        const extra = whatsappLogFields(error);
-        if (error.recipientRejected) return run.record(leadId, "skipped", error.detail, extra);
-        await run.record(leadId, "failed", error.detail, extra);
-        if (error.transient) throw error;
-        return;
-      }
-      await run.record(leadId, "failed", errorDetail(error));
-      throw error;
-    }
+    await deliverWhatsapp(run, deps, leadId, {
+      send: () =>
+        sender.adapter.sendTemplate({
+          to,
+          name: template.name,
+          language: template.language,
+          bodyParams: [welcomeFirstName(lead.data.contact.name, template.fallbackName)],
+        }),
+      message: (messageId, sentAt) => ({
+        messageId,
+        direction: "out",
+        author: "automation",
+        type: "template",
+        templateName: template.name,
+        at: sentAt,
+        status: "sent",
+        statusAt: sentAt,
+      }),
+      succeeded: (detail) => run.event("succeeded", detail),
+    });
+  };
+}
 
-    const sentAt = deps.now();
-    try {
-      await deps.store.saveWhatsappOutbound(leadId, {
-        message: {
-          messageId,
-          direction: "out",
-          author: "automation",
-          type: "template",
-          templateName: template.name,
-          at: sentAt,
-          status: "sent",
-          statusAt: sentAt,
-        },
-        index: {
-          leadId,
-          sentAt,
-          expiresAt: new Date(sentAt.getTime() + WHATSAPP_OUTBOUND_TTL_MS),
-        },
-        eventId: deps.newId(),
-        event: run.event("succeeded"),
-      });
-    } catch (error) {
-      deps.log.error("whatsapp.welcome: enviada pero no registrada", {
-        action,
-        leadId,
-        wamid: messageId,
-        detail: errorDetail(error),
-      });
-      try {
-        await deps.store.addEvent(leadId, deps.newId(), run.event("succeeded", "not_recorded"));
-      } catch {
-        // Sin evento: el log de arriba es la única traza; no se reintenta el envío.
-      }
+/** Lo que cambia entre los envíos de WhatsApp de las tareas. */
+interface WhatsappDelivery {
+  /** Llama al adaptador. Lanza `WhatsappSendError` u otro error. */
+  send: () => Promise<{ messageId: string }>;
+  /** Saliente para `messages/` (`author: "automation"`). */
+  message: (messageId: string, sentAt: Date) => LeadMessage;
+  /** Evento `succeeded`; `detail` es `not_recorded` si el lote falló tras enviar. */
+  succeeded: (detail?: string) => LeadEvent;
+}
+
+/**
+ * Envío de WhatsApp de una tarea y su registro (spec 006, secciones 3 y 4):
+ * - Éxito: índice `waOutbound/`, saliente en `messages/` y evento `succeeded` en un lote.
+ * - Destinatario rechazado (sin WhatsApp, no permitido o `to` inválido): `skipped` con
+ *   el código, sin reintento.
+ * - 5xx, 429, límite de ritmo, red o timeout: `failed` y re-lanza (Cloud Tasks reintenta).
+ * - Otro error del BSP: `failed` sin reintento. Error inesperado: `failed` y re-lanza.
+ * - Si el envío salió pero el lote falla, no re-lanza: un reintento reenviaría el mensaje.
+ *   Lo deja en el log (con el `wamid`) e intenta el evento `succeeded` con
+ *   `detail: "not_recorded"`.
+ */
+async function deliverWhatsapp(
+  run: TaskRunner,
+  deps: LeadTaskDeps,
+  leadId: string,
+  delivery: WhatsappDelivery,
+): Promise<void> {
+  let messageId: string;
+  try {
+    ({ messageId } = await delivery.send());
+  } catch (error) {
+    if (error instanceof WhatsappSendError) {
+      const extra = whatsappLogFields(error);
+      if (error.recipientRejected) return run.record(leadId, "skipped", error.detail, extra);
+      await run.record(leadId, "failed", error.detail, extra);
+      if (error.transient) throw error;
       return;
     }
-    run.log(leadId, "succeeded", undefined, { wamid: messageId });
+    await run.record(leadId, "failed", errorDetail(error));
+    throw error;
+  }
+
+  const sentAt = deps.now();
+  const event = delivery.succeeded();
+  try {
+    await deps.store.saveWhatsappOutbound(leadId, {
+      message: delivery.message(messageId, sentAt),
+      index: {
+        leadId,
+        sentAt,
+        expiresAt: new Date(sentAt.getTime() + WHATSAPP_OUTBOUND_TTL_MS),
+      },
+      eventId: deps.newId(),
+      event,
+    });
+  } catch (error) {
+    deps.log.error(`${run.action}: enviado pero no registrado`, {
+      action: run.action,
+      leadId,
+      wamid: messageId,
+      detail: errorDetail(error),
+    });
+    try {
+      await deps.store.addEvent(leadId, deps.newId(), delivery.succeeded("not_recorded"));
+    } catch {
+      // Sin evento: el log de arriba es la única traza; no se reintenta el envío.
+    }
+    return;
+  }
+  run.log(leadId, "succeeded", event.detail, { wamid: messageId });
+}
+
+/** Adaptador y textos del aviso de privacidad, con los secretos ya resueltos. */
+export interface WhatsappPrivacyNoticeSender {
+  adapter: Pick<WhatsappBspAdapter, "sendText">;
+  /** Aviso del pack, `brand.domain` y slug de la política (`PrivacyNoticeSource`). */
+  notice: PrivacyNoticeSource;
+  /** `marketPack.legalTexts.version`: queda en el evento `succeeded`. */
+  textVersion: string;
+}
+
+/** Campos del lead que usa el aviso de privacidad. */
+const PrivacyNoticeLead = Lead.pick({ contact: true, whatsapp: true });
+
+/**
+ * `whatsapp.privacyNotice`: aviso de privacidad del pack al viajero que escribió primero
+ * por WhatsApp (spec 006, sección 4). `onLeadCreated` solo la encola para
+ * `source: "whatsapp"` con el envío configurado.
+ * - Ya hay un `whatsapp.privacyNotice.succeeded`: no reenvía (reintento tras un éxito).
+ * - Sin teléfono: `skipped` (`no_phone`); ventana de 24 h cerrada (`isServiceWindowOpen`):
+ *   `skipped` (`window_closed`). En ambos casos no llama al BSP.
+ * - Envía `legalTexts.privacyNotice` y el enlace a la política (`buildWhatsappPrivacyNotice`)
+ *   con `sendText`. El evento `succeeded` lleva `textVersion` y, sin `brand.domain`,
+ *   `detail: "no_privacy_url"`. Errores: como la bienvenida (`deliverWhatsapp`).
+ * - No es una respuesta al viajero: no toca `sla.firstResponseAt` ni el estado del lead.
+ */
+export function createWhatsappPrivacyNoticeHandler(
+  deps: LeadTaskDeps & { whatsapp: () => WhatsappPrivacyNoticeSender | null },
+): LeadTaskHandler {
+  const action = "whatsapp.privacyNotice";
+  const run = taskRunner(action, deps);
+  return async (payload) => {
+    const loaded = await run.load(payload);
+    if (loaded === undefined) return;
+    const { leadId, data } = loaded;
+
+    const lead = PrivacyNoticeLead.safeParse(data);
+    if (!lead.success) return run.record(leadId, "failed", "invalid_lead");
+
+    if (await deps.store.hasEvent(leadId, taskEventType(action, "succeeded"))) {
+      deps.log.info("whatsapp.privacyNotice: ya enviado, no se reenvía", { action, leadId });
+      return;
+    }
+
+    const sender = deps.whatsapp();
+    if (sender === null) return run.record(leadId, "skipped", "not_configured");
+    const to = lead.data.contact.phoneE164;
+    if (to === undefined) return run.record(leadId, "skipped", "no_phone");
+    if (!isServiceWindowOpen(lead.data.whatsapp?.lastInboundAt, deps.now())) {
+      return run.record(leadId, "skipped", "window_closed");
+    }
+
+    const notice = buildWhatsappPrivacyNotice(sender.notice);
+    await deliverWhatsapp(run, deps, leadId, {
+      send: () => sender.adapter.sendText({ to, text: notice.text }),
+      message: (messageId, sentAt) => ({
+        messageId,
+        direction: "out",
+        author: "automation",
+        type: "text",
+        text: notice.text.slice(0, LEAD_MESSAGE_TEXT_MAX),
+        at: sentAt,
+        status: "sent",
+        statusAt: sentAt,
+      }),
+      succeeded: (detail = notice.detail) => ({
+        ...run.event("succeeded", detail),
+        textVersion: sender.textVersion,
+      }),
+    });
   };
 }

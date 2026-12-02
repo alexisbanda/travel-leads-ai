@@ -197,6 +197,7 @@ export const LeadTaskAction = z.enum([
   "agency.notify",
   "meta.capi.lead",
   "whatsapp.welcome",
+  "whatsapp.privacyNotice",
 ]);
 export type LeadTaskAction = z.infer<typeof LeadTaskAction>;
 
@@ -207,7 +208,7 @@ export type LeadTaskOutcome = z.infer<typeof LeadTaskOutcome>;
 /** Tipo de evento de una tarea: `<acción>.<resultado>`. */
 export type LeadTaskEventType = `${LeadTaskAction}.${LeadTaskOutcome}`;
 
-/** Los 12 tipos `<acción>.<resultado>`, en el orden de las dos listas. */
+/** Los tipos `<acción>.<resultado>` (acciones × resultados), en el orden de las dos listas. */
 export const LEAD_TASK_EVENT_TYPES: readonly LeadTaskEventType[] = LeadTaskAction.options.flatMap(
   (action) => LeadTaskOutcome.options.map((outcome): LeadTaskEventType => `${action}.${outcome}`),
 );
@@ -253,6 +254,8 @@ export type LeadEventDetail = z.infer<typeof LeadEventDetail>;
  * las transiciones de estado; eventos como `created` o `reengaged` pueden omitirlos.
  * `attribution` guarda la atribución del nuevo envío en `reengaged`: la del lead
  * (primer contacto) no se modifica. `detail` solo lo usan los eventos de tareas y de SLA.
+ * `textVersion` es la versión de los textos legales enviados (`legalTexts.version` del pack
+ * de mercado); hoy solo la lleva `whatsapp.privacyNotice.succeeded`.
  */
 export const LeadEvent = z.object({
   type: LeadEventType,
@@ -262,6 +265,7 @@ export const LeadEvent = z.object({
   at: z.date(),
   attribution: Attribution.optional(),
   detail: LeadEventDetail.optional(),
+  textVersion: TextVersion.optional(),
 });
 export type LeadEvent = z.infer<typeof LeadEvent>;
 

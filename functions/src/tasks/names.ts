@@ -9,4 +9,5 @@ export const LEAD_TASK_FUNCTIONS = {
   "agency.notify": "agencyNotifyTask",
   "meta.capi.lead": "metaCapiLeadTask",
   "whatsapp.welcome": "whatsappWelcomeTask",
+  "whatsapp.privacyNotice": "whatsappPrivacyNoticeTask",
 } as const satisfies Record<LeadTaskAction, string>;

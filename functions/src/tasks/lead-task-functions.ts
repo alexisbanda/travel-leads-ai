@@ -11,13 +11,16 @@ import { notifierFor, type NotifierConfig } from "../integrations/notifier/index
 import { secretName } from "../integrations/secrets.js";
 import {
   createWhatsappBspAdapter,
+  whatsappSendSettings,
   whatsappWelcomeSettings,
+  type WhatsappSendConfig,
   type WhatsappWelcomeConfig,
 } from "../integrations/whatsapp/index.js";
 import {
   createAgencyNotifyHandler,
   createCrmUpsertHandler,
   createMetaCapiLeadHandler,
+  createWhatsappPrivacyNoticeHandler,
   createWhatsappWelcomeHandler,
   type LeadTaskDeps,
   type LeadTaskHandler,
@@ -156,6 +159,46 @@ export function createWhatsappWelcomeTaskFunction(config: WhatsappWelcomeTaskCon
   };
   return taskFunction(
     createWhatsappWelcomeHandler({ ...defaultDeps(), whatsapp }),
+    token === undefined ? [] : [token],
+  );
+}
+
+/** Parte de la configuración resuelta que usa `whatsapp.privacyNotice`. */
+export interface WhatsappPrivacyNoticeTaskConfig {
+  brand: { domain: string };
+  marketPack: { legalTexts: { version: string; privacyNotice: string; privacyPageSlug: string } };
+  channels: { whatsapp: WhatsappSendConfig };
+}
+
+/**
+ * Con el envío configurado (`whatsappSendSettings`) ata el secreto de
+ * `channels.whatsapp.cloudApi.accessTokenSecret`; si no, no declara secretos y la tarea no
+ * se encola (ver `activeLeadTasks`). El aviso, el slug y la versión salen del pack de
+ * mercado; el dominio, de la instancia.
+ */
+export function createWhatsappPrivacyNoticeTaskFunction(config: WhatsappPrivacyNoticeTaskConfig) {
+  const settings = whatsappSendSettings(config.channels.whatsapp);
+  const token =
+    settings === undefined ? undefined : defineSecret(secretName(settings.accessTokenSecret));
+  const whatsapp = () => {
+    if (settings === undefined || token === undefined) return null;
+    // Se lee al ejecutar, no al definir la función.
+    const { legalTexts } = config.marketPack;
+    return {
+      adapter: createWhatsappBspAdapter(settings.bsp, {
+        accessToken: token.value(),
+        phoneNumberId: settings.phoneNumberId,
+      }),
+      notice: {
+        privacyNotice: legalTexts.privacyNotice,
+        domain: config.brand.domain,
+        privacyPageSlug: legalTexts.privacyPageSlug,
+      },
+      textVersion: legalTexts.version,
+    };
+  };
+  return taskFunction(
+    createWhatsappPrivacyNoticeHandler({ ...defaultDeps(), whatsapp }),
     token === undefined ? [] : [token],
   );
 }

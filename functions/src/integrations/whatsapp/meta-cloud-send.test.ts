@@ -233,3 +233,71 @@ describe("meta_cloud sendTemplate", () => {
     );
   });
 });
+
+describe("meta_cloud sendText", () => {
+  // Texto ficticio: en runtime sale del pack de mercado.
+  const TEXT_INPUT = { to: TO, text: "Aviso ficticio.\n\nhttps://agencia.example.test/legal/x" };
+
+  it("hace POST con type text, el cuerpo exacto y vista previa de enlaces", async () => {
+    const { calls, fetchFn } = fakeFetch(() =>
+      json(200, { messaging_product: "whatsapp", messages: [{ id: WAMID }] }),
+    );
+    const result = await adapter(fetchFn).sendText(TEXT_INPUT);
+
+    expect(result).toEqual({ messageId: WAMID });
+    expect(calls).toHaveLength(1);
+    const [call] = calls;
+    expect(call?.url).toBe(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${PHONE_NUMBER_ID}/messages`,
+    );
+    expect(call?.init.method).toBe("POST");
+    expect((call?.init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.parse(String(call?.init.body))).toEqual({
+      messaging_product: "whatsapp",
+      to: TO_DIGITS,
+      type: "text",
+      text: { body: TEXT_INPUT.text, preview_url: true },
+    });
+    expect(String(call?.init.body)).not.toContain(TOKEN);
+  });
+
+  it("131030 (destinatario rechazado) → permanente, sin el texto ni el teléfono en el error", async () => {
+    const { fetchFn } = fakeFetch(() =>
+      json(400, { error: { message: `Recipient ${TO_DIGITS}`, code: 131030 } }),
+    );
+    const error = await sendError(adapter(fetchFn).sendText(TEXT_INPUT));
+    expect(error).toMatchObject({
+      kind: "status",
+      transient: false,
+      recipientRejected: true,
+      detail: "whatsapp_131030",
+    });
+    expect(JSON.stringify(error)).not.toContain("Aviso ficticio");
+  });
+
+  it.each([
+    ["HTTP 500", () => json(500, {}), "whatsapp_http_500"],
+    ["HTTP 429", () => json(429, {}), "whatsapp_http_429"],
+  ])("%s → reintentable", async (_case, respond, detail) => {
+    const { fetchFn } = fakeFetch(respond);
+    const error = await sendError(adapter(fetchFn).sendText(TEXT_INPUT));
+    expect(error).toMatchObject({ kind: "status", transient: true, detail });
+  });
+
+  it("red caída → reintentable", async () => {
+    const { fetchFn } = fakeFetch(() => Promise.reject(new TypeError("fetch failed")));
+    const error = await sendError(adapter(fetchFn).sendText(TEXT_INPUT));
+    expect(error).toMatchObject({ kind: "network", transient: true });
+  });
+
+  it("sin token o `to` inválido → no llama a Meta", async () => {
+    const { calls, fetchFn } = fakeFetch(() => json(200, { messages: [{ id: WAMID }] }));
+    const notConfigured = await sendError(
+      adapter(fetchFn, { accessToken: "" }).sendText(TEXT_INPUT),
+    );
+    expect(notConfigured.kind).toBe("not_configured");
+    const invalid = await sendError(adapter(fetchFn).sendText({ ...TEXT_INPUT, to: "123" }));
+    expect(invalid).toMatchObject({ kind: "invalid_recipient", recipientRejected: true });
+    expect(calls).toEqual([]);
+  });
+});

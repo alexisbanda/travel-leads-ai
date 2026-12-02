@@ -5,6 +5,7 @@ import {
   createAgencyNotifyTaskFunction,
   createCrmUpsertTaskFunction,
   createMetaCapiLeadTaskFunction,
+  createWhatsappPrivacyNoticeTaskFunction,
   createWhatsappWelcomeTaskFunction,
   LEAD_TASK_RATE_LIMITS,
   LEAD_TASK_RETRY_CONFIG,
@@ -19,6 +20,16 @@ const WA_CLOUD_API = {
   accessTokenSecret: "secret:WA_TOKEN_TEST",
 };
 const WA_TEMPLATE = { name: "bienvenida_test", language: "xx", fallbackName: "viajero" };
+// Textos legales ficticios: en runtime salen del pack de mercado.
+const privacyConfig = (
+  whatsapp: Parameters<typeof createWhatsappPrivacyNoticeTaskFunction>[0]["channels"]["whatsapp"],
+) => ({
+  brand: { domain: "" },
+  marketPack: {
+    legalTexts: { version: "v-test", privacyNotice: "Aviso ficticio.", privacyPageSlug: "x" },
+  },
+  channels: { whatsapp },
+});
 
 describe("definición de las tareas", () => {
   const functions = {
@@ -34,6 +45,9 @@ describe("definición de las tareas", () => {
     whatsappWelcomeTask: createWhatsappWelcomeTaskFunction({
       channels: { whatsapp: { bsp: "respond_io" } },
     }),
+    whatsappPrivacyNoticeTask: createWhatsappPrivacyNoticeTaskFunction(
+      privacyConfig({ bsp: "respond_io" }),
+    ),
   };
 
   it.each(Object.entries(functions))(
@@ -96,6 +110,20 @@ describe("definición de las tareas", () => {
     });
     expect(noTemplate.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
     expect(functions.whatsappWelcomeTask.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
+  });
+
+  it("whatsapp.privacyNotice ata solo el token de cloudApi, sin depender de las plantillas", () => {
+    const configured = createWhatsappPrivacyNoticeTaskFunction(
+      privacyConfig({ bsp: "meta_cloud", cloudApi: WA_CLOUD_API }),
+    );
+    expect(configured.__endpoint.secretEnvironmentVariables).toEqual([{ key: "WA_TOKEN_TEST" }]);
+    const noCloudApi = createWhatsappPrivacyNoticeTaskFunction(
+      privacyConfig({ bsp: "meta_cloud" }),
+    );
+    expect(noCloudApi.__endpoint.secretEnvironmentVariables ?? []).toEqual([]);
+    expect(functions.whatsappPrivacyNoticeTask.__endpoint.secretEnvironmentVariables ?? []).toEqual(
+      [],
+    );
   });
 
   it("index.ts exporta cada tarea con el nombre de su cola", () => {

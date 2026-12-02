@@ -79,12 +79,52 @@ describe("activeLeadTasks: whatsapp.welcome", () => {
   });
 });
 
+describe("activeLeadTasks: whatsapp.privacyNotice", () => {
+  // Teléfono ficticio de pruebas.
+  const PHONE = "+10000000000"; // hardcoding-ok: teléfono ficticio de prueba
+  const PRIVACY = { channels: { meta: { pixelId: "" } }, whatsappPrivacyNotice: true };
+  const target = (source: LeadTaskTarget["source"]): LeadTaskTarget => ({
+    source,
+    contact: { phoneE164: PHONE },
+  });
+
+  it("whatsapp con adaptador → se encola al final", () => {
+    expect(activeLeadTasks(PRIVACY, target("whatsapp"))).toEqual([
+      "crm.upsert",
+      "agency.notify",
+      "whatsapp.privacyNotice",
+    ]);
+    expect(
+      activeLeadTasks({ ...PRIVACY, whatsappWelcome: true, ...withPixel("1") }, target("whatsapp")),
+    ).toEqual(["crm.upsert", "agency.notify", "meta.capi.lead", "whatsapp.privacyNotice"]);
+  });
+
+  it.each(["landing", "meta_lead_ad", "manual"] as const)(
+    "source %s → nunca se encola",
+    (source) => {
+      expect(activeLeadTasks({ ...PRIVACY, whatsappWelcome: true }, target(source))).not.toContain(
+        "whatsapp.privacyNotice",
+      );
+    },
+  );
+
+  it.each([false, undefined])("whatsappPrivacyNotice %j (sin adaptador) → no se encola", (flag) => {
+    const config = { channels: { meta: { pixelId: "" } }, whatsappPrivacyNotice: flag };
+    expect(activeLeadTasks(config, target("whatsapp"))).not.toContain("whatsapp.privacyNotice");
+  });
+
+  it("sin datos del lead → no se encola", () => {
+    expect(activeLeadTasks(PRIVACY)).toEqual(["crm.upsert", "agency.notify"]);
+  });
+});
+
 describe("taskIdFor", () => {
   it.each([
     ["crm.upsert", `crm-upsert-${LEAD_ID}`],
     ["agency.notify", `agency-notify-${LEAD_ID}`],
     ["meta.capi.lead", `meta-capi-lead-${LEAD_ID}`],
     ["whatsapp.welcome", `whatsapp-welcome-${LEAD_ID}`],
+    ["whatsapp.privacyNotice", `whatsapp-privacyNotice-${LEAD_ID}`],
   ] as const)("%s → %s", (action, expected) => {
     expect(taskIdFor(action, LEAD_ID)).toBe(expected);
   });
