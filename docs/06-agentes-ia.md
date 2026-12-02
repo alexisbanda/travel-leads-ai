@@ -64,7 +64,19 @@ flowchart TD
 - Salida: documento estructurado (JSON → PDF/Doc) con itinerario sugerido, tours alternativos, preguntas pendientes y rango orientativo.
 - Nunca se envía al viajero automáticamente. El vendedor lo revisa, ajusta precio real y lo envía con la marca de la agencia.
 
-## Agente 3 · Ingesta del catálogo (script)
+## Agente 3 · Generador de landings (`instance:landing:generate`)
+
+**Objetivo:** transformar un brief corto de producto (segmento, tours del catálogo, duración, precio orientativo opcional, tipo de CTA y hechos verificados del viaje) en una landing completa (`instances/<id>/content/landings/<slug>.json`) lista para revisión humana.
+
+- **Entrada:** brief en Markdown con front matter YAML (`instances/_template/content/briefs/_ejemplo.md`) + configuración resuelta de la instancia (`locale`, `agentTone`, `contentGuardrails`).
+- **Ejecución:** comando CLI `pnpm instance:landing:generate <id> <slug> --brief <ruta>` (con `--from <slugBase>` opcional para clonar el estilo de otra landing publicada).
+- **Guardrails automáticos y validación:**
+  1. El modelo solo redacta textos (`seo`, `hero` sin medios, `highlights`, `sections`, `itinerary`, `includes`, `bestSeason`, `faq` y `cta.prefill`).
+  2. La CLI impone por código `slug`, `draft: true`, `tourIds`, `segment`, `cta.type` y `priceGuidance.from` desde el brief (el LLM no puede alterar precios ni metadatos críticos).
+  3. Rechaza cualquier importe con moneda dentro de los textos libres y cualquier frase prohibida por `contentGuardrails.forbiddenClaims` (promesas de disponibilidad, reserva o precio cerrado). Si falla, hace un único reintento pasando los errores al modelo.
+- **Evals propias:** `pnpm --filter @tla/instance-cli evals` verifica esquema, idioma del mercado, ausencia de precios en el copy y cumplimiento de `contentGuardrails`.
+
+## Agente 4 · Ingesta del catálogo (script)
 
 Extrae programas en PDF a JSON validado (doc 05). Ejecución manual, salida siempre en `draft`.
 

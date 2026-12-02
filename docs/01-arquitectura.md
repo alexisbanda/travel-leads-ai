@@ -13,7 +13,8 @@
 
 | Componente | Tecnología | Responsabilidad |
 | --- | --- | --- |
-| Landings | Next.js en App Hosting | Captación, tracking, SEO/GEO |
+| Landings y Generador IA | Next.js en App Hosting + CLI `instance:landing:generate` (Claude) | Generación asistida de landings desde briefs de producto con guardrails, captación, tracking, SEO/GEO |
+| Redes sociales (FB / IG) | Páginas de marca + Meta Suite / BSP | Fase A: atención de comentarios y DMs con derivación trazable a WhatsApp o landing. Fase B: webhook omnicanal hacia `inbox/` y agente asistido |
 | Ingesta | Cloud Functions HTTPS | Webhooks de Meta, WhatsApp, formularios |
 | Registro de leads | Firestore | Fuente de verdad de leads, eventos y consentimientos |
 | Orquestación | Triggers Firestore + Cloud Tasks | Enriquecer, reenviar, notificar, CAPI |
@@ -58,6 +59,13 @@ sequenceDiagram
 3. Se crea o actualiza el lead (`source: whatsapp`), se extrae `ctwa_clid` del referral para la atribución.
 4. El agente de calificación propone respuestas (modo asistido). Una persona las aprueba en la bandeja del BSP.
 5. Al completar la calificación → `status: qualified` → se reenvía a CRM y agencia.
+
+## Flujo 2b · Interacción en páginas de Facebook e Instagram (Comentarios y DMs)
+
+Muchos viajeros reaccionan a un reel, post o anuncio comentando en la publicación o enviando un Mensaje Directo (Instagram DM / Facebook Messenger) antes de pulsar un anuncio o rellenar un formulario:
+
+1. **Fase A (Derivación rápida a WhatsApp o Landing — Piloto):** El socio opera la página de Facebook y el perfil de Instagram de la marca en el mercado emisor. Los comentarios y mensajes directos se atienden con respuesta rápida (manual o automatización de bienvenida en Meta/BSP) que resuelve la primera duda con tono local y entrega un enlace directo a WhatsApp (`wa.me` con código de campaña en el `prefill`, p. ej. `[IG-DM-GAL01]`) o a la landing del producto con UTMs (`utm_source=instagram&utm_medium=social_dm`). Así toda la calificación y el registro del consentimiento convergen en un único embudo trazable.
+2. **Fase B (Canal omnicanal integrado en el motor — Escalado):** El proveedor omnicanal (BSP) o el webhook de Meta Messaging entrega los DMs de Instagram y Messenger a `inbox/`. El agente de calificación sugiere respuestas en modo asistido bajo los mismos guardrails que en WhatsApp y, al recoger teléfono/email y consentimiento, consolida el documento en `leads/{leadId}` con `dedupeKey` unificado.
 
 ## Flujo 3 · Venta y conversión offline
 

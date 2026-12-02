@@ -1,7 +1,7 @@
 # Spec 005 · Vigilancia del SLA de primera respuesta (`slaWatchdog`)
 
 - **Issue:** #18
-- **Estado:** Aprobada
+- **Estado:** Implementada
 - **Autor:** equipo del motor
 - **Área:** functions
 
@@ -115,12 +115,12 @@ leadId: 01JD0000000000000000000000
 
 ## Criterios de aceptación
 
-- [ ] [test] Un lead `new` sin `firstResponseAt`, creado hace 11 minutos dentro del horario, genera un aviso al socio. Si se creó hace 31 minutos, genera un aviso a la agencia y `sla.breachedAt`
-- [ ] [test] Un lead creado fuera del horario mide el tiempo desde la apertura siguiente, en la zona horaria del mercado. Incluye el ejemplo de las 22:10 y un caso con cambio de horario de verano
-- [ ] [test] Cada aviso se envía una sola vez por lead y nivel, aunque la función se ejecute varias veces. Se prueba en el emulador con tres ejecuciones seguidas
-- [ ] [test] Cambiar `config/sla` cambia los umbrales sin redesplegar. Si `config/sla` falta o no es válido, se usa la configuración resuelta
-- [ ] [test] Sin `partner.notify`, el nivel `warning` se omite con aviso en logs y `breach` funciona igual
-- [ ] [test] Los logs y los eventos no llevan datos de contacto
+- [x] [test] Un lead `new` sin `firstResponseAt`, creado hace 11 minutos dentro del horario, genera un aviso al socio. Si se creó hace 31 minutos, genera un aviso a la agencia y `sla.breachedAt`
+- [x] [test] Un lead creado fuera del horario mide el tiempo desde la apertura siguiente, en la zona horaria del mercado. Incluye el ejemplo de las 22:10 y un caso con cambio de horario de verano
+- [x] [test] Cada aviso se envía una sola vez por lead y nivel, aunque la función se ejecute varias veces. Se prueba en el emulador con tres ejecuciones seguidas
+- [x] [test] Cambiar `config/sla` cambia los umbrales sin redesplegar. Si `config/sla` falta o no es válido, se usa la configuración resuelta
+- [x] [test] Sin `partner.notify`, el nivel `warning` se omite con aviso en logs y `breach` funciona igual
+- [x] [test] Los logs y los eventos no llevan datos de contacto
 
 ## Fuera de alcance
 

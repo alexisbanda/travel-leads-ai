@@ -283,7 +283,7 @@ Fuera de `draft`, el build de la plantilla exige que `brand.displayName`, `brand
 
 Los medios propios de una instancia (fotos y vídeo del héroe, imágenes de la galería, logo de marca) viven en `instances/<id>/content/media/`. `hero.media.src`, `hero.media.poster`, cada `src` de `gallery` y `brand.logo` usan rutas con el prefijo `/media/<ruta>`, que corresponden al archivo `instances/<id>/content/media/<ruta>`. `hero.media.focus` (y el `focus` de cada imagen de la galería) no es un archivo: es un punto focal `{ x, y }` en porcentaje (0–100) que la plantilla traduce a `object-position` al recortar la imagen o el vídeo.
 
-El build de landings (`pnpm instance:build <id>`) copia esos archivos a `apps/landings/public/media/`, carpeta que no se versiona. Si un medio referenciado no existe:
+El build o arranque de landings (`prebuild` / `predev`: `scripts/sync-media.mjs`) copia esos archivos a `apps/landings/public/media/`, carpeta que no se versiona. Si un medio referenciado no existe:
 
 - Fuera de `draft`, el build falla con un error que indica la ruta que falta.
 - En `draft`, solo avisa por consola y la landing sigue adelante: el hero se pinta sin medio.
@@ -322,6 +322,8 @@ Para cada instancia comprueba, en este orden:
 | `international-transfer` | `compliance.internationalTransfer` | El destino no tiene decisión de adecuación para el mercado (`adequacyDecision: false`) y el valor no es igual a `internationalTransferWithoutAdequacy` del pack de mercado. |
 | `ai-disclosure` | `agents.<agente>.enabled` | Hay un agente activo (`qualification` o `proposal`) y el pack de mercado no trae `aiDisclosure.text`. |
 | `legal-texts-draft` | `status` | La instancia no está en `draft` y `legalTexts.version` del pack de mercado es `draft`, o hay un agente activo y `aiDisclosure.version` es `draft`. |
+
+5. **Contenido de landings** (`[landing-content]`): cada archivo de `instances/<id>/content/landings/*.json` debe ser JSON válido, cumplir el esquema `LandingContent`, tener `slug` igual al nombre del archivo (sin `.json`) y no colisionar con ningún `slug` de `legalTexts.pages` del pack de mercado ([04-landings.md](04-landings.md#campos-de-landingcontent)).
 
 **Precedencia entre `data-region` y `locked-override`.** `infra.region` e `infra.bigqueryLocation` se comprueban siempre con `data-region`, estén o no bloqueadas `dataRegions` y `bigqueryLocation` en el pack; `locked-override` excluye esas dos claves. Así cada campo da un solo error.
 

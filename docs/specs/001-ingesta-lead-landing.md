@@ -1,7 +1,7 @@
 # Spec 001 · Ingesta de leads desde landing
 
-- **Issue:** (se asigna al crear las issues)
-- **Estado:** Borrador
+- **Issue:** #12
+- **Estado:** Implementada
 - **Autor:** Tech lead
 - **Área:** functions, data
 
@@ -64,13 +64,13 @@ Respuesta de error: `400 { error: "validation", fields: [...] }`, `401` sin App 
 
 ## Criterios de aceptación
 
-- [ ] Lead válido crea `leads`, `consents`, `dedupe` y evento `created` en una sola transacción.
-- [ ] Doble envío no crea duplicados.
-- [ ] Sin consentimiento de contacto → `400`.
-- [ ] Sin App Check → `401`.
-- [ ] Tests unitarios de normalización y `dedupeKey` en `domain/`.
-- [ ] Test de integración con emuladores para los casos de la tabla.
-- [ ] `docs/02-modelo-de-datos.md` refleja los campos finales.
+- [x] Lead válido crea `leads`, `consents`, `dedupe` y evento `created` en una sola transacción.
+- [x] Doble envío no crea duplicados.
+- [x] Sin consentimiento de contacto → `400`.
+- [x] Sin App Check → `401`.
+- [x] Tests unitarios de normalización y `dedupeKey` en `domain/`.
+- [x] Test de integración con emuladores para los casos de la tabla.
+- [x] `docs/02-modelo-de-datos.md` refleja los campos finales.
 
 ## Fuera de alcance
 

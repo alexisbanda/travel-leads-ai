@@ -28,7 +28,9 @@ Cada combinación agencia × destino × mercado es una **instancia** (doc 11). E
 
 **Dentro**
 
-- Landings, registro de leads, integración con Meta, WhatsApp y CRM.
+- **Generador de landings con IA** (`instance:landing:generate`) y plantilla Next.js optimizada para conversión, SEO y GEO (`JSON-LD`, `llms.txt`), alimentada por los programas de la agencia.
+- **Captación y atención en redes sociales (Facebook e Instagram):** operación de las páginas de marca del mercado emisor; en fase inicial (**Fase A**) respuesta a comentarios y mensajes directos (Instagram DM / Messenger) con derivación rápida a WhatsApp o a la landing del tour con código de campaña, escalable (**Fase B**) a ingesta directa vía webhook e integración con el agente de calificación en bandeja omnicanal.
+- Registro de leads propio, integración con Meta (Lead Ads, Click to WhatsApp, Pixel + Conversions API), WhatsApp Business y CRM.
 - Agente de calificación (asistido) y agente de propuestas (borrador interno).
 - Catálogo estructurado y servidor MCP.
 - Medición de punta a punta con conversiones offline.

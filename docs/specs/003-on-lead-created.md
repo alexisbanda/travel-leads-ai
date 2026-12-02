@@ -1,7 +1,7 @@
 # Spec 003 · Orquestación tras crear un lead (`onLeadCreated`)
 
 - **Issue:** #15
-- **Estado:** Aprobada
+- **Estado:** Implementada
 - **Autor:** equipo del motor
 - **Área:** functions
 
@@ -100,11 +100,11 @@ Ejemplo de evento:
 
 ## Criterios de aceptación
 
-- [ ] Al crear un lead se encola una tarea por acción activa, cada una con su ID de idempotencia derivado del `leadId`.
-- [ ] Si `crm.upsert` falla, `agency.notify` se ejecuta igual y `crm.upsert` se reintenta según su política.
-- [ ] `crm.upsert` usa `CrmAdapter`; el adaptador en memoria guarda contacto y deal y el lead guarda los IDs devueltos.
-- [ ] `agency.notify` usa el `Notifier` elegido por la configuración; sin canal registra un aviso y no falla.
-- [ ] Cada tarea ejecutada añade un evento al lead con su resultado.
+- [x] Al crear un lead se encola una tarea por acción activa, cada una con su ID de idempotencia derivado del `leadId`.
+- [x] Si `crm.upsert` falla, `agency.notify` se ejecuta igual y `crm.upsert` se reintenta según su política.
+- [x] `crm.upsert` usa `CrmAdapter`; el adaptador en memoria guarda contacto y deal y el lead guarda los IDs devueltos.
+- [x] `agency.notify` usa el `Notifier` elegido por la configuración; sin canal registra un aviso y no falla.
+- [x] Cada tarea ejecutada añade un evento al lead con su resultado.
 
 ## Fuera de alcance
 

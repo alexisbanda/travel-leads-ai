@@ -114,7 +114,7 @@ Una landing con `draft: true` solo se incluye en `generateStaticParams` si la in
 | `WhatsAppCTA` | Enlace `wa.me` con mensaje predefinido y código de campaña |
 | `ConsentBanner` | Consent Mode v2; sin consentimiento no se carga el Pixel |
 
-La mayoría de los componentes son Server Components sin estado; `HeroVideo` y `MobileCtaBar` son Client Components (`"use client"`) porque necesitan `IntersectionObserver` o controlar la reproducción. Ninguno lee configuración directamente: `lib/view.ts` (`buildLandingView`) resuelve antes los textos de `marketPack.landingUi`, el precio con `Intl.NumberFormat`, el número con `libphonenumber-js` y el enlace `wa.me`, y descarta las secciones sin datos. La página renderiza el `Hero` y después las secciones en el orden de `sections`. `LeadForm` y `ConsentBanner` llegan en otros tickets.
+Los componentes viven en `apps/landings/components/`. La mayoría son Server Components sin estado; `HeroVideo`, `MobileCtaBar` y `LeadForm` son Client Components (`"use client"`) porque necesitan `IntersectionObserver`, controlar la reproducción o gestionar el formulario. Ninguno lee configuración directamente: `lib/view.ts` (`buildLandingView`, `buildChromeView`) resuelve antes los textos de `marketPack.landingUi`, la cabecera y el pie, el precio con `Intl.NumberFormat`, el número con `libphonenumber-js` y el enlace `wa.me`, y descarta las secciones sin datos. La página renderiza el `Hero`, el grafo JSON-LD (`JsonLdScript`) y después las secciones en el orden de `sections`. Los estilos usan Tailwind CSS 4 (`app/globals.css`); el color de marca sale de `brand.primaryColor` (variable `--brand-primary`). `ConsentBanner` llega en otro ticket (#47).
 
 ### Vídeo del hero
 

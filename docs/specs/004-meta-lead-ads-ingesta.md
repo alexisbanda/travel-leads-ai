@@ -1,7 +1,7 @@
 # Spec 004 · Ingesta de Meta Lead Ads (`processMetaInbox`)
 
 - **Issue:** #14
-- **Estado:** Aprobada
+- **Estado:** Implementada
 - **Autor:** equipo del motor
 - **Área:** functions
 
@@ -101,10 +101,10 @@ Además de lo que escribe el webhook (`source`, `payload`, `receivedAt`, `expire
 
 ## Criterios de aceptación
 
-- [ ] Con un fixture de entrega y una respuesta simulada de la Graph API se crea un lead `meta_lead_ad` con nombre, teléfono, email, atribución de campaña, conjunto y anuncio, y consentimiento `meta_form`; el inbox queda `processed` con `leadId`.
-- [ ] Las preguntas personalizadas se mapean según `channels.meta.leadForm.fieldMap`; el esquema rechaza destinos desconocidos y valores inválidos.
-- [ ] Procesar dos veces el mismo inbox deja un solo lead; la deduplicación de 90 días funciona igual que en la landing (`reengaged`).
-- [ ] Un error de la Graph API deja el inbox con `status: "error"`, `attempts: 1`, sin lead, consentimiento ni `dedupe`; al volver a `pending` con la Graph API respondiendo bien, se procesa.
+- [x] Con un fixture de entrega y una respuesta simulada de la Graph API se crea un lead `meta_lead_ad` con nombre, teléfono, email, atribución de campaña, conjunto y anuncio, y consentimiento `meta_form`; el inbox queda `processed` con `leadId`.
+- [x] Las preguntas personalizadas se mapean según `channels.meta.leadForm.fieldMap`; el esquema rechaza destinos desconocidos y valores inválidos.
+- [x] Procesar dos veces el mismo inbox deja un solo lead; la deduplicación de 90 días funciona igual que en la landing (`reengaged`).
+- [x] Un error de la Graph API deja el inbox con `status: "error"`, `attempts: 1`, sin lead, consentimiento ni `dedupe`; al volver a `pending` con la Graph API respondiendo bien, se procesa.
 
 ## Fuera de alcance
 

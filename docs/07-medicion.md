@@ -32,9 +32,10 @@ Optimizar campañas hacia `QualifiedLead` en cuanto haya volumen suficiente, y h
 
 ## Conversions API
 
-- Envío desde Functions con `META_CAPI_ACCESS_TOKEN`.
-- Datos de usuario siempre **hasheados con SHA-256** (email, teléfono E.164 sin `+`, nombre) y solo si el consentimiento lo permite.
-- Incluir `fbc`, `fbp`, `client_ip_address` y `client_user_agent` cuando existan; `ctwa_clid` para Click to WhatsApp.
+- Envío del evento `Lead` desde `metaCapiLeadTask` (`functions/src/tasks/`, [spec 003](specs/003-on-lead-created.md#metacapilead)) al píxel de `channels.meta.pixelId` usando el secreto referenciado en `channels.meta.capiTokenSecret`.
+- Datos de usuario (`em`, `ph`) normalizados y **hasheados con SHA-256**, enviados **solo si el lead tiene el consentimiento de `marketing` concedido y no retirado** ([doc 11](11-instancias-y-configuracion.md#meta-conversions-api)).
+- Sin consentimiento de `marketing`, el evento se envía solo con `fbc`/`fbp` si existen (o `user_data` vacío). Por minimización de datos, `metaCapiLeadTask` nunca envía IP, _user agent_ ni nombre. Para Click to WhatsApp y conversiones offline (`Purchase`) se incluirá `ctwa_clid` cuando exista.
+- En `dev`, el parámetro opcional `META_CAPI_TEST_EVENT_CODE` permite validar eventos en el Administrador de eventos de Meta (nunca en `prod`).
 - Revisar en el Administrador de eventos la calidad de coincidencia (EMQ) cada semana.
 
 ## BigQuery y paneles
