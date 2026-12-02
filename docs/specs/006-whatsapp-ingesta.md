@@ -1,7 +1,7 @@
 # Spec 006 · Ingesta de WhatsApp (webhook → inbox → lead → mensajes)
 
 - **Issue:** #52
-- **Estado:** Aprobada
+- **Estado:** Implementada (parcial): falta el aviso de privacidad `whatsapp.privacyNotice` (#81)
 - **Autor:** equipo del motor
 - **Área:** functions · data
 
