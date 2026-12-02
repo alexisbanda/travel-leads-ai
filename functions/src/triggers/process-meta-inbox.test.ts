@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { ResolvedInstanceConfig } from "@tla/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { IngestTransactionRequest } from "../integrations/landing-lead-store.js";
 import { MetaGraphApiError } from "../integrations/meta-graph-api.js";
 import {
   createProcessMetaInboxHandler,
   leadgenIdOf,
+  metaLeadSettingsFrom,
   shouldProcessInbox,
   type ProcessMetaInboxDeps,
   type ProcessMetaInboxLogFields,
@@ -57,6 +59,19 @@ function inboxDoc(overrides: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
+/**
+ * Configuración resuelta mínima con lo que leen los ajustes del mapeo. La versión
+ * del consentimiento solo existe en `marketPack.legalTexts.version` (#87).
+ */
+function resolvedConfig(packVersion: string): ResolvedInstanceConfig {
+  return {
+    market: { country: "ES", locale: "es-ES", phoneDefaultRegion: "ES" }, // hardcoding-ok: valor de prueba
+    compliance: { dataRetentionMonths: 24, internationalTransfer: "scc" },
+    channels: { meta: {} },
+    marketPack: { legalTexts: { version: packVersion } },
+  } as unknown as ResolvedInstanceConfig;
+}
+
 function setup(overrides: Partial<ProcessMetaInboxDeps> = {}) {
   let n = 0;
   const logs: { level: string; message: string; fields: ProcessMetaInboxLogFields }[] = [];
@@ -68,7 +83,7 @@ function setup(overrides: Partial<ProcessMetaInboxDeps> = {}) {
       marketCountry: "ES",
       locale: "es-ES", // hardcoding-ok: valor de prueba
       dataRetentionMonths: 24,
-      legalTextsVersion: "1.0.0",
+      consentTextVersion: "1.0.0",
       fieldMap: {
         cuando_quieres_viajar: { field: "travelMonth", values: { marzo_2027: "2027-03" } },
       },
@@ -202,10 +217,33 @@ describe("createProcessMetaInboxHandler", () => {
     expect(deps.runIngestTransaction).not.toHaveBeenCalled();
   });
 
-  it("legalTextsVersion vacío marca invalid_text_version", async () => {
+  it("crea el lead con la versión de legalTexts.version del pack de mercado (#87)", async () => {
+    const settings = metaLeadSettingsFrom(resolvedConfig("draft"));
+    expect(settings.consentTextVersion).toBe("draft");
+    const { deps, handler } = setup({ settings: () => settings });
+    await expect(handler({ inboxId: INBOX_ID, after: inboxDoc() })).resolves.toBe("created");
+    const request = vi.mocked(deps.runIngestTransaction).mock.calls[0]![0];
+    expect(request.newLead.consent.textVersion).toBe("draft");
+    expect(request.newLead.consent.channel).toBe("meta_form");
+    expect(deps.markInboxError).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "v 1"])(
+    "legalTexts.version %j del pack marca invalid_text_version sin lead",
+    async (version) => {
+      const { deps, handler } = setup({
+        settings: () => metaLeadSettingsFrom(resolvedConfig(version)),
+      });
+      await handler({ inboxId: INBOX_ID, after: inboxDoc() });
+      expect(deps.markInboxError).toHaveBeenCalledWith(INBOX_ID, "invalid_text_version", NOW);
+      expect(deps.runIngestTransaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it("consentTextVersion vacío marca invalid_text_version", async () => {
     const base = setup();
     const { deps, handler } = setup({
-      settings: () => ({ ...base.deps.settings(), legalTextsVersion: "" }),
+      settings: () => ({ ...base.deps.settings(), consentTextVersion: "" }),
     });
     await handler({ inboxId: INBOX_ID, after: inboxDoc() });
     expect(deps.markInboxError).toHaveBeenCalledWith(INBOX_ID, "invalid_text_version", NOW);

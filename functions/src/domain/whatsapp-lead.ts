@@ -148,8 +148,11 @@ export interface WhatsappLeadSettings {
   locale: string;
   /** `compliance.dataRetentionMonths`. */
   dataRetentionMonths: number;
-  /** `compliance.legalTextsVersion`: versión del consentimiento `contact`. */
-  legalTextsVersion: string;
+  /**
+   * Versión del consentimiento `contact`: `legalTexts.version` del pack de
+   * mercado resuelto, la misma que fija el formulario de las landings.
+   */
+  consentTextVersion: string;
 }
 
 export interface WhatsappLeadContext {
@@ -189,7 +192,7 @@ export function buildWhatsappLeadIngest(
   ctx: WhatsappLeadContext,
 ): BuildWhatsappLeadResult {
   const { settings, now } = ctx;
-  if (!TextVersion.safeParse(settings.legalTextsVersion).success) {
+  if (!TextVersion.safeParse(settings.consentTextVersion).success) {
     return { ok: false, error: "invalid_text_version" };
   }
   const phone = normalizePhone(`+${event.from}`, settings.phoneDefaultRegion);
@@ -225,7 +228,7 @@ export function buildWhatsappLeadIngest(
   const consent: Consent = {
     leadId,
     purposes: ["contact"],
-    textVersion: settings.legalTextsVersion,
+    textVersion: settings.consentTextVersion,
     channel: "whatsapp",
     grantedAt: messageAt,
   };

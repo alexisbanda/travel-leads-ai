@@ -55,7 +55,7 @@ export const BASE_RESOLVED_INSTANCE: ResolvedInstanceConfig = {
     },
   },
   commission: { model: "fee_plus_commission", rate: 0.1 },
-  compliance: { dataRetentionMonths: 24, internationalTransfer: "scc", legalTextsVersion: "" },
+  compliance: { dataRetentionMonths: 24, internationalTransfer: "scc" },
   destination: { country: "EC" },
   destinationPack: {
     country: "EC",

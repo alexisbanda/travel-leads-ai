@@ -186,7 +186,6 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 | `pricing.budgetRanges[]` | Lista de rangos por persona: `<N`, `N-M` o `>N` (puede estar vacía) | — |
 | `sla.warnAfterMinutes` / `.breachAfterMinutes` | Enteros positivos; `breachAfterMinutes` > `warnAfterMinutes` | No |
 | `compliance.dataRetentionMonths` | Entero positivo | No |
-| `compliance.legalTextsVersion` | Texto | Sí |
 | `compliance.internationalTransfer` | `scc` · `adequacy` · `none` | No |
 | `commission.model` | `fee` · `commission` · `fee_plus_commission` | No |
 | `commission.rate` | Fracción entre 0 y 1 (`0.1` = 10 %) | `0` solo en `draft` |
@@ -222,6 +221,8 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 | `locked` | Lista sin repetidos de claves de este pack que la instancia no puede sobrescribir: `locale`, `currency`, `timezone`, `phoneDefaultRegion`, `businessHours`, `legalRegime`, `dataRegions`, `bigqueryLocation`, `dataRetentionMonths`, `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`, `priceDisclaimer`, `agentTone` |
 
 Las versiones (`aiDisclosure.version`, `legalTexts.version`) son `draft` o un identificador como `1.0.0` o `2026-01`. Los textos no pueden estar vacíos.
+
+`legalTexts.version` es la única fuente de la versión que registra cada consentimiento (`consent.textVersion`) en todos los canales: formulario de landing, WhatsApp y Meta Lead Ads. `InstanceConfig` no tiene un campo propio para ella: la antigua clave `compliance.legalTextsVersion` se retiró y `pnpm instance:validate` falla, con un mensaje que pide quitarla, si una instancia aún la declara.
 
 `landingUi` agrupa los textos fijos de la interfaz de las landings, para que los componentes no escriban textos para viajeros. Es un objeto estricto y todos sus textos son no vacíos:
 

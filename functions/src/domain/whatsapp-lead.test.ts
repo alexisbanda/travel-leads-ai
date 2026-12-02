@@ -34,7 +34,7 @@ const ctx: WhatsappLeadContext = {
     marketCountry: "YY",
     locale: "xx-YY",
     dataRetentionMonths: 24,
-    legalTextsVersion: "2026-01",
+    consentTextVersion: "2026-01",
   },
 };
 
@@ -200,12 +200,18 @@ describe("buildWhatsappLeadIngest", () => {
     }
   });
 
-  it("una versión de textos legales inválida devuelve invalid_text_version", () => {
-    const bad = { ...ctx, settings: { ...ctx.settings, legalTextsVersion: "" } };
+  it.each(["", "v 1"])("la versión de consentimiento %j devuelve invalid_text_version", (v) => {
+    const bad = { ...ctx, settings: { ...ctx.settings, consentTextVersion: v } };
     expect(buildWhatsappLeadIngest(fixtureText, bad)).toEqual({
       ok: false,
       error: "invalid_text_version",
     });
+  });
+
+  it("acepta la versión draft de un pack en borrador", () => {
+    const draft = { ...ctx, settings: { ...ctx.settings, consentTextVersion: "draft" } };
+    const result = buildWhatsappLeadIngest(fixtureText, draft);
+    expect(result.ok && result.ingest.newLead.consent.textVersion).toBe("draft");
   });
 
   it("no deja campos undefined", () => {

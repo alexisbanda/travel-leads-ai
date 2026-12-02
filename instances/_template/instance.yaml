@@ -111,7 +111,6 @@ sla:
 
 compliance:
   dataRetentionMonths: 24
-  legalTextsVersion: ""
   internationalTransfer: scc    # scc | adequacy | none (validado según mercado y destino)
 
 commission:

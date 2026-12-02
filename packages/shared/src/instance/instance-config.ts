@@ -321,7 +321,6 @@ export const InstanceConfigObject = z
     compliance: z
       .object({
         dataRetentionMonths: z.number().int().positive(),
-        legalTextsVersion: z.string(),
         internationalTransfer: InternationalTransfer,
       })
       .strict(),
@@ -429,3 +428,12 @@ export function refineInstanceConfig(config: RefinableInstance, ctx: z.Refinemen
 /** Configuración de una instancia (`instances/<id>/instance.yaml`). */
 export const InstanceConfig = InstanceConfigObject.superRefine(refineInstanceConfig);
 export type InstanceConfig = z.infer<typeof InstanceConfig>;
+
+/**
+ * Claves que `InstanceConfig` ya no admite, con el mensaje que `instance:validate`
+ * muestra si una instancia aún las declara. La ruta va con puntos desde la raíz.
+ */
+export const RETIRED_INSTANCE_KEYS: Readonly<Record<string, string>> = {
+  "compliance.legalTextsVersion":
+    "ya no existe: quítala; la versión del consentimiento sale de legalTexts.version del pack de mercado",
+};

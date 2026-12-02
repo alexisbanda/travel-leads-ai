@@ -20,7 +20,7 @@ Referencias: [docs/02-modelo-de-datos.md](../02-modelo-de-datos.md), [docs/03-re
 5. Mapea la respuesta (lógica pura, `functions/src/domain/meta-lead.ts`):
    - Campos estándar: `full_name` (o `first_name` + `last_name`), `phone_number` y `email`. El teléfono se normaliza a E.164 con la región por defecto del mercado (`market.phoneDefaultRegion`); el email con `trim().toLowerCase()`.
    - Preguntas personalizadas: según `channels.meta.leadForm.fieldMap` (ver «Contratos»).
-   - Consentimiento: siempre la finalidad `contact` (el formulario de Meta lo exige para enviarse) y `marketing` solo si una pregunta mapeada a `marketingConsent` vale verdadero. Canal `meta_form`; `textVersion` = `compliance.legalTextsVersion`.
+   - Consentimiento: siempre la finalidad `contact` (el formulario de Meta lo exige para enviarse) y `marketing` solo si una pregunta mapeada a `marketingConsent` vale verdadero. Canal `meta_form`; `textVersion` = `legalTexts.version` del pack de mercado resuelto, la misma que usa el formulario de las landings.
    - Atribución: `metaCampaignId`, `metaAdsetId`, `metaAdId` (de `campaign_id`, `adset_id`, `ad_id`) y `firstTouchAt` (`created_time` del lead o, si falta, la hora de proceso). `form_id` no se guarda: el esquema `Attribution` no tiene campo para él.
 6. Ejecuta `runIngestTransaction` (la misma de la landing) con un **marcador de inbox**: dentro de la transacción, antes de escribir nada, lee `inbox/{inboxId}`:
    - Si ya tiene `leadId`, devuelve ese lead con `alreadyProcessed: true` y no escribe nada.
@@ -66,30 +66,30 @@ Además de lo que escribe el webhook (`source`, `payload`, `receivedAt`, `expire
 
 ### Códigos de error
 
-| Código                       | Causa                                                       | ¿Reintentar sirve?             |
-| ---------------------------- | ----------------------------------------------------------- | ------------------------------ |
-| `graph_api_<status>`         | La Graph API respondió con un status no 2xx                 | Sí                             |
-| `graph_api_network`          | Red o _timeout_                                             | Sí                             |
-| `graph_api_invalid_response` | Respuesta que no es JSON o no tiene la forma esperada       | Probablemente no               |
-| `missing_leadgen_id`         | El payload no trae `leadgen_id` válido                      | No                             |
-| `invalid_lead_data`          | Sin teléfono ni email válidos, o sin nombre                 | No                             |
-| `invalid_text_version`       | `compliance.legalTextsVersion` vacío o con formato inválido | Tras corregir la configuración |
-| `internal_error`             | Fallo inesperado (p. ej. de Firestore en la transacción)    | Sí                             |
+| Código                       | Causa                                                                          | ¿Reintentar sirve?             |
+| ---------------------------- | ------------------------------------------------------------------------------ | ------------------------------ |
+| `graph_api_<status>`         | La Graph API respondió con un status no 2xx                                    | Sí                             |
+| `graph_api_network`          | Red o _timeout_                                                                | Sí                             |
+| `graph_api_invalid_response` | Respuesta que no es JSON o no tiene la forma esperada                          | Probablemente no               |
+| `missing_leadgen_id`         | El payload no trae `leadgen_id` válido                                         | No                             |
+| `invalid_lead_data`          | Sin teléfono ni email válidos, o sin nombre                                    | No                             |
+| `invalid_text_version`       | `legalTexts.version` del pack de mercado resuelto vacío o con formato inválido | Tras corregir la configuración |
+| `internal_error`             | Fallo inesperado (p. ej. de Firestore en la transacción)                       | Sí                             |
 
 ## Casos límite y errores
 
-| Caso                                                                          | Comportamiento                                                                                                                                                                              |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Graph API 500 o red caída                                                     | Inbox `status: "error"`, `attempts` +1, `error`, `lastAttemptAt`; no se crea nada; el trigger no lanza (evita bucles)                                                                       |
-| Mismo documento procesado dos veces (entrega duplicada del evento)            | La transacción ve `leadId` en el inbox: un solo lead, sin `reengaged` espurio                                                                                                               |
-| Dos entregas distintas de la misma persona en menos de 90 días                | Un lead y un evento `reengaged` con la atribución de la segunda                                                                                                                             |
-| Teléfono inválido pero email válido                                           | Lead solo con email; `phone_number` se informa como clave descartada                                                                                                                        |
-| Respuesta de una pregunta mapeada que no valida (p. ej. mes no `AAAA-MM`)     | Se descarta ese campo sin fallar; se registra solo la clave de la pregunta                                                                                                                  |
-| `paxChildren` sin `paxAdults`                                                 | Se descarta (`Pax` exige adultos)                                                                                                                                                           |
-| `compliance.legalTextsVersion` vacío (instancia sin textos legales revisados) | No se crea lead: inbox `error: "invalid_text_version"`. Un consentimiento sin versión de texto no sirve como evidencia                                                                      |
-| Documento con `status` `processed` o `error`                                  | Se ignora                                                                                                                                                                                   |
-| Error inesperado en la transacción                                            | Se registra (`errorName`) y se marca el inbox con `internal_error` para que quede visible y sea reintentable; si tampoco se puede marcar, el trigger lanza (sin `retry`, queda en los logs) |
-| Documento borrado                                                             | Se ignora                                                                                                                                                                                   |
+| Caso                                                                                                 | Comportamiento                                                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Graph API 500 o red caída                                                                            | Inbox `status: "error"`, `attempts` +1, `error`, `lastAttemptAt`; no se crea nada; el trigger no lanza (evita bucles)                                                                       |
+| Mismo documento procesado dos veces (entrega duplicada del evento)                                   | La transacción ve `leadId` en el inbox: un solo lead, sin `reengaged` espurio                                                                                                               |
+| Dos entregas distintas de la misma persona en menos de 90 días                                       | Un lead y un evento `reengaged` con la atribución de la segunda                                                                                                                             |
+| Teléfono inválido pero email válido                                                                  | Lead solo con email; `phone_number` se informa como clave descartada                                                                                                                        |
+| Respuesta de una pregunta mapeada que no valida (p. ej. mes no `AAAA-MM`)                            | Se descarta ese campo sin fallar; se registra solo la clave de la pregunta                                                                                                                  |
+| `paxChildren` sin `paxAdults`                                                                        | Se descarta (`Pax` exige adultos)                                                                                                                                                           |
+| `legalTexts.version` del pack de mercado resuelto vacío o inválido (configuración generada corrupta) | No se crea lead: inbox `error: "invalid_text_version"`. Un consentimiento sin versión de texto no sirve como evidencia                                                                      |
+| Documento con `status` `processed` o `error`                                                         | Se ignora                                                                                                                                                                                   |
+| Error inesperado en la transacción                                                                   | Se registra (`errorName`) y se marca el inbox con `internal_error` para que quede visible y sea reintentable; si tampoco se puede marcar, el trigger lanza (sin `retry`, queda en los logs) |
+| Documento borrado                                                                                    | Se ignora                                                                                                                                                                                   |
 
 ## Seguridad y privacidad
 

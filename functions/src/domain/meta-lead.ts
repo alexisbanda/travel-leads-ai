@@ -196,8 +196,11 @@ export interface MetaLeadSettings {
   locale: string;
   /** `compliance.dataRetentionMonths`. */
   dataRetentionMonths: number;
-  /** `compliance.legalTextsVersion`: versión de los textos del formulario. */
-  legalTextsVersion: string;
+  /**
+   * Versión del consentimiento: `legalTexts.version` del pack de mercado
+   * resuelto, la misma que fija el formulario de las landings.
+   */
+  consentTextVersion: string;
   /** `channels.meta.leadForm.fieldMap` (`{}` si no hay). */
   fieldMap: LeadFormFieldMap;
 }
@@ -263,7 +266,7 @@ export function metaAttribution(lead: MetaGraphLead): Attribution {
  */
 export function buildMetaLeadIngest(raw: unknown, ctx: MetaLeadContext): BuildMetaLeadResult {
   const { settings, now } = ctx;
-  if (!TextVersion.safeParse(settings.legalTextsVersion).success) {
+  if (!TextVersion.safeParse(settings.consentTextVersion).success) {
     return { ok: false, error: "invalid_text_version", discardedKeys: [] };
   }
   const graphLead = parseMetaGraphLead(raw);
@@ -349,7 +352,7 @@ export function buildMetaLeadIngest(raw: unknown, ctx: MetaLeadContext): BuildMe
   const consent: Consent = {
     leadId,
     purposes,
-    textVersion: settings.legalTextsVersion,
+    textVersion: settings.consentTextVersion,
     channel: "meta_form",
     grantedAt: now,
   };

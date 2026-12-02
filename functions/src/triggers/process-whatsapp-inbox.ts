@@ -419,7 +419,7 @@ export function whatsappLeadSettingsFrom(config: ResolvedInstanceConfig): Whatsa
     marketCountry: config.market.country,
     locale: config.market.locale,
     dataRetentionMonths: config.compliance.dataRetentionMonths,
-    legalTextsVersion: config.compliance.legalTextsVersion,
+    consentTextVersion: config.marketPack.legalTexts.version,
   };
 }
 

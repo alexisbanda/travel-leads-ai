@@ -39,7 +39,7 @@ Solo procesa documentos `wa_*` con `source === "whatsapp"` y `status` ausente o 
 1. Normaliza el remitente (`from`, sin `+`) a E.164 con `libphonenumber-js`. Si no es válido: `status: "error"`, `error: "invalid_phone"`.
 2. Construye la entrada de ingesta (lógica pura en `functions/src/domain/whatsapp-lead.ts`):
    - `contact.phone` = E.164; `contact.name` = `profile.name` si viene (recortado, sin inventar apellidos).
-   - Consentimiento: finalidad `contact`, canal `whatsapp`, `textVersion = compliance.legalTextsVersion`. Escribir primero equivale a pedir respuesta; **no** implica `marketing`. Como el viajero no ha visto antes ningún texto legal, el motor le envía el aviso de privacidad nada más crear el lead (sección 4).
+   - Consentimiento: finalidad `contact`, canal `whatsapp`, `textVersion` = `legalTexts.version` del pack de mercado resuelto, la misma que usa el formulario de las landings. Escribir primero equivale a pedir respuesta; **no** implica `marketing`. Como el viajero no ha visto antes ningún texto legal, el motor le envía el aviso de privacidad nada más crear el lead (sección 4).
    - Atribución: si hay `referral` de un anuncio (`source_type: "ad"`): `ctwaClid`, `metaAdId = source_id`, y `firstTouchAt` = hora del mensaje. Si el texto contiene un código de campaña entre corchetes (formato del `prefill` de las landings, p. ej. `[GAL-01]`), se guarda en `attribution.campaignCode`. El código es la primera coincidencia de `\[([A-Z0-9][A-Z0-9-]{0,19})\]`; si no hay ninguna, no se guarda nada.
 3. Ejecuta `runIngestTransaction` con el marcador de inbox (spec 004). Dentro de la misma transacción:
    - Sin lead abierto con ese `dedupeKey` (90 días): crea lead (`source: "whatsapp"`), consentimiento, `dedupe` y evento `created`.

@@ -30,7 +30,7 @@ const SETTINGS: MetaLeadSettings = {
   marketCountry: "ES",
   locale: "es-ES", // hardcoding-ok: valor de prueba
   dataRetentionMonths: 24,
-  legalTextsVersion: "1.0.0",
+  consentTextVersion: "1.0.0",
   fieldMap: FIELD_MAP,
 };
 
@@ -370,10 +370,13 @@ describe("buildMetaLeadIngest", () => {
     expect(ingest.reengaged.event.attribution).toEqual({});
   });
 
-  it.each(["", "versión con espacios"])("devuelve invalid_text_version con %j", (version) => {
-    const result = buildMetaLeadIngest(graphLead(), ctx({ legalTextsVersion: version }));
-    expect(result).toEqual({ ok: false, error: "invalid_text_version", discardedKeys: [] });
-  });
+  it.each(["", "v 1", "versión con espacios"])(
+    "devuelve invalid_text_version con %j",
+    (version) => {
+      const result = buildMetaLeadIngest(graphLead(), ctx({ consentTextVersion: version }));
+      expect(result).toEqual({ ok: false, error: "invalid_text_version", discardedKeys: [] });
+    },
+  );
 
   it("devuelve graph_api_invalid_response si la respuesta no tiene la forma esperada", () => {
     const result = buildMetaLeadIngest({ field_data: "x" }, ctx());

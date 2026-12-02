@@ -165,6 +165,39 @@ describe("instance:validate --dir con packs reales", () => {
   });
 });
 
+describe("claves retiradas de instance.yaml", () => {
+  it("rechaza compliance.legalTextsVersion e indica quitarla", () => {
+    const dir = copyWith({ "compliance.legalTextsVersion": "" });
+    const schema = validateInstanceDir(dir).issues.filter((issue) => issue.rule === "schema");
+    expect(schema).toHaveLength(1);
+    expect(schema[0]?.path).toBe("compliance.legalTextsVersion");
+    expect(schema[0]?.message).toContain("quítala");
+    expect(schema[0]?.message).toContain("legalTexts.version");
+    const { code, stdout } = run(["--dir", dir]);
+    expect(code).toBe(1);
+    expect(stdout.join("\n")).toContain("compliance.legalTextsVersion");
+    expect(stdout.join("\n")).toContain("legalTexts.version del pack de mercado");
+  });
+
+  it("separa la clave retirada de otras claves desconocidas", () => {
+    const dir = copyWith({ "compliance.legalTextsVersion": "1.0", "compliance.otraClave": 1 });
+    const schema = validateInstanceDir(dir).issues.filter((issue) => issue.rule === "schema");
+    expect(schema.map((issue) => issue.path)).toEqual([
+      "compliance",
+      "compliance.legalTextsVersion",
+    ]);
+    expect(schema[0]?.message).toContain("'otraClave'");
+    expect(schema[0]?.message).not.toContain("legalTextsVersion");
+  });
+
+  it("sigue informando de forma genérica las claves desconocidas no retiradas", () => {
+    const dir = copyWith({ "compliance.otraClave": 1 });
+    const schema = validateInstanceDir(dir).issues.filter((issue) => issue.rule === "schema");
+    expect(schema.map((issue) => issue.path)).toEqual(["compliance"]);
+    expect(schema[0]?.message).toContain("Unrecognized key");
+  });
+});
+
 describe("comando real (tsx src/validate.ts)", () => {
   const tsx = join(PACKAGE_DIR, "node_modules", ".bin", "tsx");
   const exec = (args: string[]) =>

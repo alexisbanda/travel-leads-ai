@@ -55,7 +55,8 @@ const SETTINGS: WhatsappLeadSettings = {
   marketCountry: "YY",
   locale: "xx-YY",
   dataRetentionMonths: 24,
-  legalTextsVersion: "2026-01",
+  // legalTexts.version de un pack de mercado en borrador (#87).
+  consentTextVersion: "draft",
 };
 const NOW = new Date("2030-01-15T10:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -217,7 +218,7 @@ describe.skipIf(EMULATOR_HOST === "")(
         leadId,
         purposes: ["contact"],
         channel: "whatsapp",
-        textVersion: "2026-01",
+        textVersion: "draft",
       });
       expect(events.map((e) => e.type)).toEqual(["created"]);
       expect(messages.size).toBe(2);

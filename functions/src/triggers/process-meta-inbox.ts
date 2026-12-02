@@ -175,7 +175,6 @@ export function createFirestoreInboxErrorMarker(db: () => Firestore = defaultDb)
   };
 }
 
-
 /** Valores de la instancia que usa el mapeo. */
 export function metaLeadSettingsFrom(config: ResolvedInstanceConfig): MetaLeadSettings {
   return {
@@ -183,7 +182,7 @@ export function metaLeadSettingsFrom(config: ResolvedInstanceConfig): MetaLeadSe
     marketCountry: config.market.country,
     locale: config.market.locale,
     dataRetentionMonths: config.compliance.dataRetentionMonths,
-    legalTextsVersion: config.compliance.legalTextsVersion,
+    consentTextVersion: config.marketPack.legalTexts.version,
     fieldMap: config.channels.meta.leadForm?.fieldMap ?? {},
   };
 }
