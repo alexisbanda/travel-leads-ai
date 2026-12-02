@@ -324,6 +324,9 @@ describe("LeadEvent", () => {
       "whatsapp.welcome.succeeded",
       "whatsapp.welcome.failed",
       "whatsapp.welcome.skipped",
+      "whatsapp.privacyNotice.succeeded",
+      "whatsapp.privacyNotice.failed",
+      "whatsapp.privacyNotice.skipped",
       "sla.warned",
       "sla.breached",
     ]);
@@ -345,6 +348,15 @@ describe("LeadEvent", () => {
       detail: "not_implemented",
     };
     expect(issuePaths(LeadEvent, event)).toEqual([]);
+  });
+
+  it("acepta textVersion en el evento del aviso de privacidad y rechaza una vacía", () => {
+    const base = { type: "whatsapp.privacyNotice.succeeded", actor: "system", at: AT };
+    expect(issuePaths(LeadEvent, { ...base, textVersion: "v-test-1" })).toEqual([]);
+    expect(
+      issuePaths(LeadEvent, { ...base, textVersion: "v-test-1", detail: "no_privacy_url" }),
+    ).toEqual([]);
+    expect(issuePaths(LeadEvent, { ...base, textVersion: "" })).toEqual(["textVersion"]);
   });
 
   it("rechaza un detail con texto libre o demasiado largo", () => {
