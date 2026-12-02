@@ -84,10 +84,10 @@ Las claves públicas de App Check salen de `channels.web` (`recaptchaSiteKey`, `
 
 ### Variables de entorno
 
-| Variable | Dónde se lee | Uso |
-| --- | --- | --- |
-| `LEAD_ENDPOINT_URL` | Servidor (build) | Override completo de la URL de `ingestLandingLead` (p. ej. el emulador). Sin ella: `https://<infra.region>-<proyecto>.cloudfunctions.net/ingestLandingLead` |
-| `TLA_ENV` | Servidor (build) | `prod` usa `infra.firebaseProjects.prod`; cualquier otro valor (o ninguno), `infra.firebaseProjects.dev`. También es el `projectId` de App Check |
+| Variable                              | Dónde se lee                      | Uso                                                                                                                                                                                                                                 |
+| ------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LEAD_ENDPOINT_URL`                   | Servidor (build)                  | Override completo de la URL de `ingestLandingLead` (p. ej. el emulador). Sin ella: `https://<infra.region>-<proyecto>.cloudfunctions.net/ingestLandingLead`                                                                         |
+| `TLA_ENV`                             | Servidor (build)                  | `prod` usa `infra.firebaseProjects.prod`; cualquier otro valor (o ninguno), `infra.firebaseProjects.dev`. También es el `projectId` de App Check                                                                                    |
 | `NEXT_PUBLIC_APPCHECK_EMULATOR_TOKEN` | Cliente (se incrusta en el build) | **Solo para el emulador.** Si no está vacía, se envía tal cual en `X-Firebase-AppCheck` sin inicializar Firebase. El emulador de `ingestLandingLead` la acepta si coincide con `APP_CHECK_EMULATOR_TOKEN` de `functions/.env.local` |
 
 En producción `NEXT_PUBLIC_APPCHECK_EMULATOR_TOKEN` **no se define**. Aunque se definiera, el backend real la rechazaría con 401: fuera del emulador `ingestLandingLead` solo acepta tokens de App Check verificados.

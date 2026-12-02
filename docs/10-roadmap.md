@@ -54,12 +54,12 @@ gantt
 - BSP conectado; `whatsappWebhook`; plantillas aprobadas.
 - Guion de calificación humano (documento).
 - Agente de calificación en modo asistido + guardrails + evals iniciales.
-- Catálogo: esquema y script de ingesta *(bloqueado por los programas de la agencia)*.
+- Catálogo: esquema y script de ingesta _(bloqueado por los programas de la agencia)_.
 
 ## M3 · Contenido y Redes Sociales (semanas 2–5, en paralelo)
 
 - Perfiles de los cuatro públicos y ejes de contenido.
-- Guía de marca *(bloqueado por el logo)*.
+- Guía de marca _(bloqueado por el logo)_.
 - Guía de grabación para los guías de la agencia.
 - Generación de landings por producto con `pnpm instance:landing:generate` a partir de los briefs del catálogo.
 - Flujo de producción con IA y calendario editorial.

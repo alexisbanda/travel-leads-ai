@@ -29,7 +29,16 @@ El contenido pertenece a la instancia, en el idioma de su mercado. La plantilla 
     }
   },
   "highlights": ["8 días", "Grupos pequeños", "Guía local"],
-  "sections": ["itinerary", "gallery", "includes", "bestSeason", "priceGuidance", "faq", "trust", "cta"],
+  "sections": [
+    "itinerary",
+    "gallery",
+    "includes",
+    "bestSeason",
+    "priceGuidance",
+    "faq",
+    "trust",
+    "cta"
+  ],
   "itinerary": [
     { "day": 1, "title": "Llegada a Quito", "description": "..." },
     { "day": 2, "title": "Vuelo a Galápagos", "description": "..." }
@@ -45,9 +54,24 @@ El contenido pertenece a la instancia, en el idioma de su mercado. La plantilla 
     { "q": "¿Es seguro viajar a Ecuador?", "a": "..." }
   ],
   "gallery": [
-    { "src": "/media/galapagos-piquero.jpg", "kind": "image", "alt": "Piquero de patas azules en Galápagos", "aiGenerated": false },
-    { "src": "/media/quito-historico.jpg", "kind": "image", "alt": "Centro histórico de Quito", "aiGenerated": false },
-    { "src": "/media/cotopaxi.jpg", "kind": "image", "alt": "Volcán Cotopaxi", "aiGenerated": false }
+    {
+      "src": "/media/galapagos-piquero.jpg",
+      "kind": "image",
+      "alt": "Piquero de patas azules en Galápagos",
+      "aiGenerated": false
+    },
+    {
+      "src": "/media/quito-historico.jpg",
+      "kind": "image",
+      "alt": "Centro histórico de Quito",
+      "aiGenerated": false
+    },
+    {
+      "src": "/media/cotopaxi.jpg",
+      "kind": "image",
+      "alt": "Volcán Cotopaxi",
+      "aiGenerated": false
+    }
   ],
   "cta": { "type": "whatsapp", "prefill": "Hola, me interesa Galápagos [GAL-01]" },
   "experiment": { "id": "hero-v2", "variant": "B" }
@@ -60,25 +84,25 @@ El código de campaña en el `prefill` (`[GAL-01]`) permite atribuir conversacio
 
 Esquema Zod en `packages/shared/src/landing/landing-content.ts`, exportado como `LandingContent` desde `@tla/shared`. `pnpm instance:validate` lo aplica a cada archivo de `content/landings/*.json`: el `slug` debe coincidir con el nombre del archivo (sin extensión) y no puede chocar con un slug de `legalTexts.pages` del pack de mercado.
 
-| Campo | Tipo y validación |
-| --- | --- |
-| `slug` | Kebab-case (minúsculas, dígitos y `-`); debe coincidir con el nombre del archivo |
-| `segment` | Texto no vacío; coherente con los `segments` de la instancia |
-| `tourIds` | Lista no vacía de IDs del catálogo |
-| `seo` | `{ title, description }`, ambos obligatorios |
-| `hero` | `{ headline, subheadline?, media? }` |
-| `hero.media` | Opcional: `{ src, kind: "video" \| "image", poster?, alt, aiGenerated, focus? }`. `aiGenerated` es booleano, por defecto `false`; si es `true`, la plantilla muestra junto al medio la etiqueta `landingUi.aiImageLabel` del pack de mercado. `focus` es opcional: `{ x, y }` en porcentaje (0–100) desde la esquina superior izquierda; la plantilla lo traduce a `object-position` para que el punto importante de la foto o el vídeo siga visible al recortar en móvil o escritorio. Sin `focus`, se centra |
-| `highlights` | Opcional: lista de 1 a 4 textos cortos (máximo 40 caracteres cada uno, p. ej. duración o tipo de viaje), que el `Hero` pinta como chips bajo el subtítulo |
-| `sections` | Lista no vacía de `itinerary` · `gallery` · `includes` · `bestSeason` · `priceGuidance` · `faq` · `trust` · `cta`, en el orden en que se renderizan |
-| `itinerary` | Opcional: lista no vacía de `{ day, title, description }`; `day` es un entero ≥ 1 |
-| `includes` | Opcional: `{ included, notIncluded? }`; `included` es una lista no vacía de textos |
-| `bestSeason` | Opcional: `{ summary }` |
-| `priceGuidance` | Opcional: `{ from }`, número positivo. Precio **orientativo** por persona en la moneda del mercado; no es una oferta ni confirma disponibilidad, y se muestra siempre con el `priceDisclaimer` del pack |
-| `faq` | Opcional: lista de `{ q, a }` |
-| `gallery` | Opcional: lista de 3 a 12 `LandingMedia` con `kind: "image"` obligatorio (la galería no admite vídeo). Sin datos, la sección `gallery` no se renderiza aunque esté en `sections` |
-| `cta` | `{ type: "whatsapp" \| "form", prefill? }` |
-| `experiment` | Opcional: `{ id, variant }`, referencia a un experimento A/B en curso |
-| `draft` | Booleano, por defecto `false`. Ver [Borrador](#borrador) |
+| Campo           | Tipo y validación                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`          | Kebab-case (minúsculas, dígitos y `-`); debe coincidir con el nombre del archivo                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `segment`       | Texto no vacío; coherente con los `segments` de la instancia                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `tourIds`       | Lista no vacía de IDs del catálogo                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `seo`           | `{ title, description }`, ambos obligatorios                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `hero`          | `{ headline, subheadline?, media? }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `hero.media`    | Opcional: `{ src, kind: "video" \| "image", poster?, alt, aiGenerated, focus? }`. `aiGenerated` es booleano, por defecto `false`; si es `true`, la plantilla muestra junto al medio la etiqueta `landingUi.aiImageLabel` del pack de mercado. `focus` es opcional: `{ x, y }` en porcentaje (0–100) desde la esquina superior izquierda; la plantilla lo traduce a `object-position` para que el punto importante de la foto o el vídeo siga visible al recortar en móvil o escritorio. Sin `focus`, se centra |
+| `highlights`    | Opcional: lista de 1 a 4 textos cortos (máximo 40 caracteres cada uno, p. ej. duración o tipo de viaje), que el `Hero` pinta como chips bajo el subtítulo                                                                                                                                                                                                                                                                                                                                                      |
+| `sections`      | Lista no vacía de `itinerary` · `gallery` · `includes` · `bestSeason` · `priceGuidance` · `faq` · `trust` · `cta`, en el orden en que se renderizan                                                                                                                                                                                                                                                                                                                                                            |
+| `itinerary`     | Opcional: lista no vacía de `{ day, title, description }`; `day` es un entero ≥ 1                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `includes`      | Opcional: `{ included, notIncluded? }`; `included` es una lista no vacía de textos                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `bestSeason`    | Opcional: `{ summary }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `priceGuidance` | Opcional: `{ from }`, número positivo. Precio **orientativo** por persona en la moneda del mercado; no es una oferta ni confirma disponibilidad, y se muestra siempre con el `priceDisclaimer` del pack                                                                                                                                                                                                                                                                                                        |
+| `faq`           | Opcional: lista de `{ q, a }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `gallery`       | Opcional: lista de 3 a 12 `LandingMedia` con `kind: "image"` obligatorio (la galería no admite vídeo). Sin datos, la sección `gallery` no se renderiza aunque esté en `sections`                                                                                                                                                                                                                                                                                                                               |
+| `cta`           | `{ type: "whatsapp" \| "form", prefill? }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `experiment`    | Opcional: `{ id, variant }`, referencia a un experimento A/B en curso                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `draft`         | Booleano, por defecto `false`. Ver [Borrador](#borrador)                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Los datos de las secciones (`itinerary`, `gallery`, `includes`, `bestSeason`, `priceGuidance`, `faq`) son opcionales: una sección incluida en `sections` pero sin datos no se renderiza. Los textos fijos de la interfaz (títulos de sección, «Día N», «Desde X por persona», etiqueta de medio generado con IA, botón de WhatsApp, etiquetas, errores y pantalla de gracias del formulario de lead en `landingUi.form`...) no están en el contenido ni en el código: salen de `marketPack.landingUi` de la configuración resuelta (ver [11-instancias-y-configuracion.md](11-instancias-y-configuracion.md#marketpack-packagesmarketsiso)).
 
@@ -100,19 +124,19 @@ Una landing con `draft: true` solo se incluye en `generateStaticParams` si la in
 
 ## Componentes
 
-| Componente | Notas |
-| --- | --- |
-| `Header` | Logo de `brand.logo` con `alt` igual al nombre de marca; sin logo, muestra `brand.displayName`; si ambos están vacíos, el nombre de la instancia |
-| `Footer` | Un enlace a `/legal/<slug>` por cada entrada de `legalTexts.pages`, con su `title`; y la razón social de `partner.legalName` y `agency.legalName` que no estén vacías |
-| `Hero` | Titular, subtítulo, chips de `highlights` y botón `landingUi.heroCta` hacia `#contact`; imagen o vídeo de fondo (`HeroVideo` si `hero.media.kind === "video"`). Nunca imágenes generadas que parezcan reales sin etiqueta. Ver «Vídeo del hero» más abajo |
-| `Gallery` | Rejilla de imágenes de `gallery`, con el título `landingUi.sectionTitles.gallery`. Solo imágenes (nunca vídeo); sin `gallery` o con menos de 3 elementos, la sección no existe |
-| `MobileCtaBar` | Barra fija de contacto en móvil (oculta desde `md`, `position: fixed`, sin CLS): aparece al dejar atrás el `Hero` y se oculta al llegar al bloque de contacto (`#contact`) o pasarlo, con `IntersectionObserver`. Enlaza a `#contact` con el texto `landingUi.heroCta` |
-| `Itinerary` | Día a día desde el catálogo |
-| `PriceGuidance` | "Desde X" por persona, formateado con `Intl.NumberFormat` en el `locale` y la moneda del mercado, más el `priceDisclaimer` del pack |
-| `Trust` | Número local del mercado, agencia registrada en el destino, reseñas reales enlazadas |
-| `LeadForm` | Con `cta.type: "form"`. Nombre, teléfono (validado con `phoneDefaultRegion`), email opcional, mes, personas y consentimientos de `legalTexts` (contacto obligatorio, marketing opcional). Envía a `ingestLandingLead` con App Check y muestra la pantalla de gracias con enlace a WhatsApp. Textos en `landingUi.form`; detalles en `apps/landings/README.md` |
-| `WhatsAppCTA` | Enlace `wa.me` con mensaje predefinido y código de campaña |
-| `ConsentBanner` | Consent Mode v2; sin consentimiento no se carga el Pixel |
+| Componente      | Notas                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Header`        | Logo de `brand.logo` con `alt` igual al nombre de marca; sin logo, muestra `brand.displayName`; si ambos están vacíos, el nombre de la instancia                                                                                                                                                                                                              |
+| `Footer`        | Un enlace a `/legal/<slug>` por cada entrada de `legalTexts.pages`, con su `title`; y la razón social de `partner.legalName` y `agency.legalName` que no estén vacías                                                                                                                                                                                         |
+| `Hero`          | Titular, subtítulo, chips de `highlights` y botón `landingUi.heroCta` hacia `#contact`; imagen o vídeo de fondo (`HeroVideo` si `hero.media.kind === "video"`). Nunca imágenes generadas que parezcan reales sin etiqueta. Ver «Vídeo del hero» más abajo                                                                                                     |
+| `Gallery`       | Rejilla de imágenes de `gallery`, con el título `landingUi.sectionTitles.gallery`. Solo imágenes (nunca vídeo); sin `gallery` o con menos de 3 elementos, la sección no existe                                                                                                                                                                                |
+| `MobileCtaBar`  | Barra fija de contacto en móvil (oculta desde `md`, `position: fixed`, sin CLS): aparece al dejar atrás el `Hero` y se oculta al llegar al bloque de contacto (`#contact`) o pasarlo, con `IntersectionObserver`. Enlaza a `#contact` con el texto `landingUi.heroCta`                                                                                        |
+| `Itinerary`     | Día a día desde el catálogo                                                                                                                                                                                                                                                                                                                                   |
+| `PriceGuidance` | "Desde X" por persona, formateado con `Intl.NumberFormat` en el `locale` y la moneda del mercado, más el `priceDisclaimer` del pack                                                                                                                                                                                                                           |
+| `Trust`         | Número local del mercado, agencia registrada en el destino, reseñas reales enlazadas                                                                                                                                                                                                                                                                          |
+| `LeadForm`      | Con `cta.type: "form"`. Nombre, teléfono (validado con `phoneDefaultRegion`), email opcional, mes, personas y consentimientos de `legalTexts` (contacto obligatorio, marketing opcional). Envía a `ingestLandingLead` con App Check y muestra la pantalla de gracias con enlace a WhatsApp. Textos en `landingUi.form`; detalles en `apps/landings/README.md` |
+| `WhatsAppCTA`   | Enlace `wa.me` con mensaje predefinido y código de campaña                                                                                                                                                                                                                                                                                                    |
+| `ConsentBanner` | Consent Mode v2; sin consentimiento no se carga el Pixel                                                                                                                                                                                                                                                                                                      |
 
 Los componentes viven en `apps/landings/components/`. La mayoría son Server Components sin estado; `HeroVideo`, `MobileCtaBar` y `LeadForm` son Client Components (`"use client"`) porque necesitan `IntersectionObserver`, controlar la reproducción o gestionar el formulario. Ninguno lee configuración directamente: `lib/view.ts` (`buildLandingView`, `buildChromeView`) resuelve antes los textos de `marketPack.landingUi`, la cabecera y el pie, el precio con `Intl.NumberFormat`, el número con `libphonenumber-js` y el enlace `wa.me`, y descarta las secciones sin datos. La página renderiza el `Hero`, el grafo JSON-LD (`JsonLdScript`) y después las secciones en el orden de `sections`. Los estilos usan Tailwind CSS 4 (`app/globals.css`); el color de marca sale de `brand.primaryColor` (variable `--brand-primary`). `ConsentBanner` llega en otro ticket (#47).
 

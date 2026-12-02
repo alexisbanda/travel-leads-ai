@@ -8,12 +8,12 @@ Las agencias receptivas de destinos como Ecuador, Perú o Colombia dependen de i
 
 ## Usuarios
 
-| Usuario | Qué necesita | Con qué frecuencia usa el producto |
-| --- | --- | --- |
-| Viajero (mercado emisor) | Información fiable sobre el destino y un primer contacto en su idioma, con número local y en su horario | Puntual, cuando planifica un viaje |
-| Socio de marketing (mercado) | Captar leads con contenido y campañas, atender el primer contacto, calificar y saber qué campañas generan ventas | Diario |
-| Agencia receptiva (destino) | Recibir leads calificados y listos para cotizar, con un resumen, y que nadie se quede sin respuesta | Diario |
-| Tech lead del motor | Abrir y operar instancias por configuración, sin tocar el código del motor | Semanal |
+| Usuario                      | Qué necesita                                                                                                     | Con qué frecuencia usa el producto |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Viajero (mercado emisor)     | Información fiable sobre el destino y un primer contacto en su idioma, con número local y en su horario          | Puntual, cuando planifica un viaje |
+| Socio de marketing (mercado) | Captar leads con contenido y campañas, atender el primer contacto, calificar y saber qué campañas generan ventas | Diario                             |
+| Agencia receptiva (destino)  | Recibir leads calificados y listos para cotizar, con un resumen, y que nadie se quede sin respuesta              | Diario                             |
+| Tech lead del motor          | Abrir y operar instancias por configuración, sin tocar el código del motor                                       | Semanal                            |
 
 ## Flujos principales
 
@@ -27,22 +27,22 @@ Las agencias receptivas de destinos como Ecuador, Perú o Colombia dependen de i
 
 ## Glosario del dominio
 
-| Término | Significa |
-| --- | --- |
-| Agencia receptiva | Agencia del país de destino que cotiza, contrata, cobra y opera los viajes |
-| Socio de marketing | Persona o empresa del mercado emisor que capta y califica viajeros y factura servicios de marketing a la agencia |
-| Mercado emisor | País de donde salen los viajeros (España en `ec-es`) |
-| Destino | País donde la agencia opera los viajes (Ecuador en `ec-es`) |
-| Instancia | Una combinación agencia × destino × mercado con su propia configuración y sus propios proyectos (`ec-es`) |
-| Pack de mercado | Configuración reutilizable de un mercado: idioma, moneda, régimen legal, región de datos, aviso de IA |
-| Pack de destino | Configuración reutilizable de un destino: regiones, temporadas, requisitos de entrada por mercado |
-| Lead | Viajero interesado que dejó sus datos o escribió por WhatsApp |
-| Lead calificado | Lead con fechas, número de personas y producto definidos |
-| Atribución | De qué anuncio, campaña o publicación vino un lead (UTMs, `fbclid`, `ctwa_clid`) |
-| Conversión offline | Venta cerrada fuera de la web que se devuelve a Meta para medir y optimizar campañas |
-| SLA de primera respuesta | Tiempo máximo para contestar a un lead nuevo dentro del horario del mercado |
-| Modo asistido | El agente de IA propone y una persona aprueba antes de enviar |
-| Precio orientativo | Rango de precio informativo, nunca vinculante, con el aviso del pack de mercado |
+| Término                  | Significa                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Agencia receptiva        | Agencia del país de destino que cotiza, contrata, cobra y opera los viajes                                       |
+| Socio de marketing       | Persona o empresa del mercado emisor que capta y califica viajeros y factura servicios de marketing a la agencia |
+| Mercado emisor           | País de donde salen los viajeros (España en `ec-es`)                                                             |
+| Destino                  | País donde la agencia opera los viajes (Ecuador en `ec-es`)                                                      |
+| Instancia                | Una combinación agencia × destino × mercado con su propia configuración y sus propios proyectos (`ec-es`)        |
+| Pack de mercado          | Configuración reutilizable de un mercado: idioma, moneda, régimen legal, región de datos, aviso de IA            |
+| Pack de destino          | Configuración reutilizable de un destino: regiones, temporadas, requisitos de entrada por mercado                |
+| Lead                     | Viajero interesado que dejó sus datos o escribió por WhatsApp                                                    |
+| Lead calificado          | Lead con fechas, número de personas y producto definidos                                                         |
+| Atribución               | De qué anuncio, campaña o publicación vino un lead (UTMs, `fbclid`, `ctwa_clid`)                                 |
+| Conversión offline       | Venta cerrada fuera de la web que se devuelve a Meta para medir y optimizar campañas                             |
+| SLA de primera respuesta | Tiempo máximo para contestar a un lead nuevo dentro del horario del mercado                                      |
+| Modo asistido            | El agente de IA propone y una persona aprueba antes de enviar                                                    |
+| Precio orientativo       | Rango de precio informativo, nunca vinculante, con el aviso del pack de mercado                                  |
 
 ## Qué no es
 

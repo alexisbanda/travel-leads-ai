@@ -2,12 +2,12 @@
 
 Este repositorio es un **motor genérico**. Cada despliegue real es una **instancia**: una combinación concreta de agencia receptiva, país de destino y mercado emisor, definida por configuración y sin tocar el código del motor.
 
-| Ejemplo de instancia | Agencia (destino) | Mercado emisor |
-| --- | --- | --- |
-| `ec-es` | Receptivo en Ecuador | España |
-| `ec-de` | El mismo receptivo | Alemania |
-| `pe-es` | Otro receptivo en Perú | España |
-| `ec-us` | Receptivo en Ecuador | Estados Unidos |
+| Ejemplo de instancia | Agencia (destino)      | Mercado emisor |
+| -------------------- | ---------------------- | -------------- |
+| `ec-es`              | Receptivo en Ecuador   | España         |
+| `ec-de`              | El mismo receptivo     | Alemania       |
+| `pe-es`              | Otro receptivo en Perú | España         |
+| `ec-us`              | Receptivo en Ecuador   | Estados Unidos |
 
 ## Tres capas de configuración
 
@@ -20,11 +20,11 @@ flowchart LR
   R --> S[Seed: Firestore config/*]
 ```
 
-| Capa | Dónde | Qué define | Quién la cambia |
-| --- | --- | --- | --- |
-| **Mercado** | `packages/markets/<iso>` | Idioma y variante, moneda mostrada, zona horaria, región de teléfono, régimen legal (RGPD, cookies, transparencia IA, normativa de venta de viajes), región de datos permitida, textos legales base, tono del agente | Motor (PR revisado) |
-| **Destino** | `packages/destinations/<iso>` | Taxonomía de regiones, moneda local, zona horaria de la agencia, temporadas, fuentes oficiales de requisitos de entrada y avisos de viaje **por mercado** | Motor (PR revisado) |
-| **Instancia** | `instances/<id>/instance.yaml` | Agencia, socio, marca, proyectos de Firebase, canales (CRM, BSP, Meta, GTM), segmentos, rangos de presupuesto, SLA, retención, comisiones, agentes activos | Operación de la instancia |
+| Capa          | Dónde                          | Qué define                                                                                                                                                                                                           | Quién la cambia           |
+| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **Mercado**   | `packages/markets/<iso>`       | Idioma y variante, moneda mostrada, zona horaria, región de teléfono, régimen legal (RGPD, cookies, transparencia IA, normativa de venta de viajes), región de datos permitida, textos legales base, tono del agente | Motor (PR revisado)       |
+| **Destino**   | `packages/destinations/<iso>`  | Taxonomía de regiones, moneda local, zona horaria de la agencia, temporadas, fuentes oficiales de requisitos de entrada y avisos de viaje **por mercado**                                                            | Motor (PR revisado)       |
+| **Instancia** | `instances/<id>/instance.yaml` | Agencia, socio, marca, proyectos de Firebase, canales (CRM, BSP, Meta, GTM), segmentos, rangos de presupuesto, SLA, retención, comisiones, agentes activos                                                           | Operación de la instancia |
 
 Orden de resolución: **mercado → destino → instancia**. La instancia puede sobrescribir valores por defecto de los packs, salvo los marcados como **bloqueados** por el pack de mercado (por ejemplo, la región de datos permitida o la obligación de avisar de que el agente es una IA).
 
@@ -73,39 +73,39 @@ packages/
 ```yaml
 id: ec-es
 name: "Ecuador desde España"
-status: draft                  # draft | pilot | active | paused
+status: draft # draft | pilot | active | paused
 agency:
   slug: agencia-ec
-  legalName: ""                # obligatorio fuera de draft
+  legalName: "" # obligatorio fuera de draft
   country: EC
-  timezone: America/Guayaquil  # opcional; vacío u omitido = la del pack de destino
+  timezone: America/Guayaquil # opcional; vacío u omitido = la del pack de destino
   notify: { channel: email, target: secret:AGENCY_NOTIFY_TARGET }
 partner: { legalName: "", country: ES }
 destination: { country: EC }
-market: { country: ES }        # locale, moneda y zona horaria vienen del pack
+market: { country: ES } # locale, moneda y zona horaria vienen del pack
 infra:
   firebaseProjects: { dev: tla-ec-es-dev, prod: tla-ec-es-prod }
-  region: europe-southwest1    # validado contra las regiones permitidas por el pack ES
+  region: europe-southwest1 # validado contra las regiones permitidas por el pack ES
   bigqueryLocation: EU
 channels:
   crm: { provider: hubspot, tokenSecret: secret:CRM_API_TOKEN }
   whatsapp:
     bsp: meta_cloud
     number: ""
-    webhookSecret: secret:META_APP_SECRET   # mismo secreto de app que metaLeadWebhook
-    cloudApi:                               # obligatorio con meta_cloud
-      phoneNumberId: ""                     # obligatorio fuera de draft
+    webhookSecret: secret:META_APP_SECRET # mismo secreto de app que metaLeadWebhook
+    cloudApi: # obligatorio con meta_cloud
+      phoneNumberId: "" # obligatorio fuera de draft
       accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
-    templates:                              # opcional; sin welcome no se activa whatsapp.welcome
+    templates: # opcional; sin welcome no se activa whatsapp.welcome
       welcome: { name: bienvenida_lead, language: es, fallbackName: viajero }
   email: { from: "", smtpSecret: secret:SMTP_CONNECTION_URI }
-  web: { recaptchaSiteKey: "", firebaseApiKey: "", firebaseAppId: "" }   # obligatorias fuera de draft
+  web: { recaptchaSiteKey: "", firebaseApiKey: "", firebaseAppId: "" } # obligatorias fuera de draft
 segments:
   - { id: adventure, label: "Aventura y naturaleza" }
   - { id: couple, label: "Parejas y luna de miel" }
 sla: { warnAfterMinutes: 10, breachAfterMinutes: 30 }
-commission: { model: fee_plus_commission, rate: 0 }   # fracción 0–1; > 0 fuera de draft
+commission: { model: fee_plus_commission, rate: 0 } # fracción 0–1; > 0 fuera de draft
 ```
 
 La plantilla completa y comentada está en [`instances/_template/instance.yaml`](../instances/_template/instance.yaml).
@@ -123,102 +123,102 @@ Los tres esquemas Zod viven en `packages/shared/src/instance/` y se exportan des
 
 ### `InstanceConfig` (`instances/<id>/instance.yaml`)
 
-| Campo | Tipo y validación | Vacío admitido |
-| --- | --- | --- |
-| `id` | `<destino>-<mercado>[-<sufijo>]`: `^[a-z]{2}-[a-z]{2}(-[a-z0-9]+)?$` | No |
-| `name` | Texto | No |
-| `status` | `draft` · `pilot` · `active` · `paused` | No |
-| `agency.slug` | Identificador: minúsculas, dígitos, `-` y `_` | No |
-| `agency.legalName` | Texto | Solo en `draft` |
-| `agency.country` | ISO 3166-1 alfa-2 | No |
-| `agency.timezone` | IANA. Opcional; vacío u omitido = la del pack de destino | Sí |
-| `agency.website` | URL `https://` | Sí |
-| `agency.notify` | Opcional. Si se omite, la tarea `agency.notify` se registra como `skipped` con un aviso en logs ([spec 003](specs/003-on-lead-created.md)) | — |
-| `agency.notify.channel` | `whatsapp_group` · `email` · `slack` | No |
-| `agency.notify.target` | `secret:NOMBRE`. Con `email`, el secreto contiene las direcciones de los destinatarios separadas por comas o saltos de línea; si no queda ninguna, el aviso se registra como `skipped` (`no_recipients`) con un aviso en logs sin direcciones | No |
-| `agency.locale` | BCP 47. Opcional: idioma de los avisos internos (email de lead nuevo). Si se omite, se usa el locale del mercado resuelto. Los textos existen en `es` y `en` (por idioma base); otro idioma cae en `en` | — |
-| `partner.legalName` | Texto | Solo en `draft` |
-| `partner.country` | ISO 3166-1 alfa-2 | No |
-| `partner.notify` | Opcional, mismo formato que `agency.notify` (`{ channel, target: secret:NOMBRE }`). Aviso al socio de los leads sin respuesta (SLA, #18); sin él, ese aviso se omite con un aviso en logs. El aviso de lead nuevo va solo a la agencia | — |
-| `destination.country` | ISO 3166-1 alfa-2 | No |
-| `market.country` | ISO 3166-1 alfa-2 | No |
-| `market.locale` | BCP 47. Opcional (por defecto, el del pack) | — |
-| `market.currency` | ISO 4217. Opcional | — |
-| `market.timezone` | IANA. Opcional | — |
-| `market.phoneDefaultRegion` | ISO 3166-1 alfa-2. Opcional | — |
-| `market.businessHours` | Opcional. `start` y `end` en `HH:MM` (24 h, `end` > `start`); `days`: lista no vacía y sin repetidos de 1 (lunes) … 7 (domingo) | — |
-| `brand.displayName` | Texto | Sí |
-| `brand.domain` | Nombre de dominio, sin esquema ni ruta | Sí |
-| `brand.logo` | Ruta en Cloud Storage o en `content/` | Sí |
-| `brand.primaryColor` | `#RRGGBB` | No |
-| `infra.firebaseProjects.dev` / `.prod` | ID de proyecto (6–30 caracteres: minúsculas, dígitos y `-`) | No |
-| `infra.region` | Región de Google Cloud (formato `<área>-<zona><n>`) | Sí |
-| `infra.bigqueryLocation` | Multirregión en mayúsculas o región de Google Cloud | Sí |
-| `channels.crm.provider` | `hubspot` · `pipedrive` · `memory`. `memory` es un adaptador en memoria solo para desarrollo, hasta el ADR de CRM; `hubspot` y `pipedrive` aún no tienen adaptador y la tarea `crm.upsert` se registra como `skipped` ([spec 003](specs/003-on-lead-created.md)) | No |
-| `channels.crm.tokenSecret` | `secret:NOMBRE` | No |
-| `channels.whatsapp.bsp` | `meta_cloud` · `respond_io` · `360dialog` · `other`. `meta_cloud` es la Cloud API de Meta sin intermediario, el primer adaptador ([ADR 0007](adr/0007-whatsapp-cloud-api-adaptador.md)); los demás aún no tienen adaptador | No |
-| `channels.whatsapp.number` | E.164 (`+` y 7–15 dígitos) | Solo en `draft` |
-| `channels.whatsapp.webhookSecret` | `secret:NOMBRE`. Firma `X-Hub-Signature-256` de las entregas. Con `meta_cloud` es el secreto de la app de Meta (`secret:META_APP_SECRET`), el mismo que usa `metaLeadWebhook` | No |
-| `channels.whatsapp.cloudApi` | Objeto estricto con la configuración de la Cloud API de Meta ([spec 006](specs/006-whatsapp-ingesta.md)). Obligatorio si `bsp` es `meta_cloud`, también en `draft`; con otros `bsp` es opcional y no se usa | — |
-| `channels.whatsapp.cloudApi.phoneNumberId` | Solo dígitos. ID del número en WhatsApp Manager (no es el número de teléfono). Con `meta_cloud`, obligatorio fuera de `draft` | Solo en `draft` |
-| `channels.whatsapp.cloudApi.accessTokenSecret` | `secret:NOMBRE`. Token de acceso de la Cloud API (usuario del sistema) | No |
-| `channels.whatsapp.cloudApi.verifyTokenSecret` | `secret:NOMBRE`. Token de verificación del `GET` de suscripción del webhook | No |
-| `channels.whatsapp.templates` | Objeto estricto opcional con las plantillas aprobadas en WhatsApp Manager ([spec 006](specs/006-whatsapp-ingesta.md)) | — |
-| `channels.whatsapp.templates.welcome` | Opcional. Plantilla de bienvenida a los leads de landing y de Meta Lead Ads con teléfono. Sin ella no se activa la tarea `whatsapp.welcome`. El texto vive en `instances/<id>/content/whatsapp-templates.md` y se registra a mano en WhatsApp Manager | — |
-| `channels.whatsapp.templates.welcome.name` | Nombre de la plantilla en Meta: minúsculas, dígitos y `_` | No |
-| `channels.whatsapp.templates.welcome.language` | Código de idioma de la plantilla en Meta (p. ej. `es` o `es_MX`) | No |
-| `channels.whatsapp.templates.welcome.fallbackName` | Texto no vacío para el parámetro `{{1}}` (nombre de pila) cuando el lead no trae nombre | No |
-| `channels.email` | Opcional. Obligatorio si `agency.notify.channel` o `partner.notify.channel` es `email`. Envío con la extensión Trigger Email (ver [Email: extensión Trigger Email](#email-extensión-trigger-email)) | — |
-| `channels.email.from` | Remitente (`dirección` o `Nombre <dirección>`) del dominio de la instancia. Si no está vacío, se escribe como `from` en cada documento de `mail`; vacío: el remitente por defecto de la extensión | Solo en `draft` |
-| `channels.email.smtpSecret` | `secret:NOMBRE`: credencial SMTP (URI de conexión) que usa la extensión. El código del motor no la lee | No |
-| `channels.meta.pixelId` / `.pageId` | Dígitos | Sí |
-| `channels.meta.adAccountId` | Dígitos, con prefijo `act_` opcional | Sí |
-| `channels.meta.capiTokenSecret` | `secret:NOMBRE`: token de la Conversions API con el que `metaCapiLeadTask` envía el evento `Lead` (ver [Meta Conversions API](#meta-conversions-api)). Solo se ata a la función si `pixelId` no está vacío | No |
-| `channels.meta.pageTokenSecret` | `secret:NOMBRE`: token de página con el que `processMetaInbox` lee los leads de la Graph API ([spec 004](specs/004-meta-lead-ads-ingesta.md)) | No |
-| `channels.meta.leadForm.fieldMap` | Opcional (por defecto `{}`). Clave de la pregunta personalizada del formulario de Lead Ads → campo destino (`travelMonth` · `paxAdults` · `paxChildren` · `budgetRange` · `segment` · `notes` · `marketingConsent`) o `{ field, values }` para opción múltiple (respuesta → valor). Se rechazan destinos desconocidos y valores de `values` que no validen contra su destino (p. ej. `travelMonth` en `AAAA-MM`) | Sí |
-| `channels.web` | Obligatorio en el YAML (sin valor por defecto, como `channels.whatsapp`). Claves de la app web de Firebase que usa el formulario de lead de las landings con App Check (ver [Formulario web: App Check](#formulario-web-app-check)). Objeto estricto | — |
-| `channels.web.recaptchaSiteKey` | Clave del sitio de reCAPTCHA Enterprise que usa App Check (letras, dígitos, `-` y `_`; 20 caracteres o más) | Solo en `draft` |
-| `channels.web.firebaseApiKey` | `apiKey` de la app web de Firebase (`AIza…`) | Solo en `draft` |
-| `channels.web.firebaseAppId` | `appId` de la app web de Firebase (`1:<número>:web:<hex>`) | Solo en `draft` |
-| `channels.gtmId` | `GTM-…` | Sí |
-| `channels.ga4MeasurementId` | `G-…` | Sí |
-| `segments[]` | Lista no vacía de objetos `{ id, label }`; `id` es un identificador único en la lista; `label` en el idioma del mercado | `label`: sí |
-| `pricing.budgetRanges[]` | Lista de rangos por persona: `<N`, `N-M` o `>N` (puede estar vacía) | — |
-| `sla.warnAfterMinutes` / `.breachAfterMinutes` | Enteros positivos; `breachAfterMinutes` > `warnAfterMinutes` | No |
-| `compliance.dataRetentionMonths` | Entero positivo | No |
-| `compliance.internationalTransfer` | `scc` · `adequacy` · `none` | No |
-| `commission.model` | `fee` · `commission` · `fee_plus_commission` | No |
-| `commission.rate` | Fracción entre 0 y 1 (`0.1` = 10 %) | `0` solo en `draft` |
-| `agents.qualification.enabled` | Booleano | No |
-| `agents.qualification.mode` | `assisted` · `autonomous` (este último requiere ADR) | No |
-| `agents.proposal.enabled` | Booleano | No |
-| `agents.persona.name` | Texto | Sí |
-| `features.mcpCatalog` | Booleano | No |
+| Campo                                              | Tipo y validación                                                                                                                                                                                                                                                                                                                                                                                                | Vacío admitido      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `id`                                               | `<destino>-<mercado>[-<sufijo>]`: `^[a-z]{2}-[a-z]{2}(-[a-z0-9]+)?$`                                                                                                                                                                                                                                                                                                                                             | No                  |
+| `name`                                             | Texto                                                                                                                                                                                                                                                                                                                                                                                                            | No                  |
+| `status`                                           | `draft` · `pilot` · `active` · `paused`                                                                                                                                                                                                                                                                                                                                                                          | No                  |
+| `agency.slug`                                      | Identificador: minúsculas, dígitos, `-` y `_`                                                                                                                                                                                                                                                                                                                                                                    | No                  |
+| `agency.legalName`                                 | Texto                                                                                                                                                                                                                                                                                                                                                                                                            | Solo en `draft`     |
+| `agency.country`                                   | ISO 3166-1 alfa-2                                                                                                                                                                                                                                                                                                                                                                                                | No                  |
+| `agency.timezone`                                  | IANA. Opcional; vacío u omitido = la del pack de destino                                                                                                                                                                                                                                                                                                                                                         | Sí                  |
+| `agency.website`                                   | URL `https://`                                                                                                                                                                                                                                                                                                                                                                                                   | Sí                  |
+| `agency.notify`                                    | Opcional. Si se omite, la tarea `agency.notify` se registra como `skipped` con un aviso en logs ([spec 003](specs/003-on-lead-created.md))                                                                                                                                                                                                                                                                       | —                   |
+| `agency.notify.channel`                            | `whatsapp_group` · `email` · `slack`                                                                                                                                                                                                                                                                                                                                                                             | No                  |
+| `agency.notify.target`                             | `secret:NOMBRE`. Con `email`, el secreto contiene las direcciones de los destinatarios separadas por comas o saltos de línea; si no queda ninguna, el aviso se registra como `skipped` (`no_recipients`) con un aviso en logs sin direcciones                                                                                                                                                                    | No                  |
+| `agency.locale`                                    | BCP 47. Opcional: idioma de los avisos internos (email de lead nuevo). Si se omite, se usa el locale del mercado resuelto. Los textos existen en `es` y `en` (por idioma base); otro idioma cae en `en`                                                                                                                                                                                                          | —                   |
+| `partner.legalName`                                | Texto                                                                                                                                                                                                                                                                                                                                                                                                            | Solo en `draft`     |
+| `partner.country`                                  | ISO 3166-1 alfa-2                                                                                                                                                                                                                                                                                                                                                                                                | No                  |
+| `partner.notify`                                   | Opcional, mismo formato que `agency.notify` (`{ channel, target: secret:NOMBRE }`). Aviso al socio de los leads sin respuesta (SLA, #18); sin él, ese aviso se omite con un aviso en logs. El aviso de lead nuevo va solo a la agencia                                                                                                                                                                           | —                   |
+| `destination.country`                              | ISO 3166-1 alfa-2                                                                                                                                                                                                                                                                                                                                                                                                | No                  |
+| `market.country`                                   | ISO 3166-1 alfa-2                                                                                                                                                                                                                                                                                                                                                                                                | No                  |
+| `market.locale`                                    | BCP 47. Opcional (por defecto, el del pack)                                                                                                                                                                                                                                                                                                                                                                      | —                   |
+| `market.currency`                                  | ISO 4217. Opcional                                                                                                                                                                                                                                                                                                                                                                                               | —                   |
+| `market.timezone`                                  | IANA. Opcional                                                                                                                                                                                                                                                                                                                                                                                                   | —                   |
+| `market.phoneDefaultRegion`                        | ISO 3166-1 alfa-2. Opcional                                                                                                                                                                                                                                                                                                                                                                                      | —                   |
+| `market.businessHours`                             | Opcional. `start` y `end` en `HH:MM` (24 h, `end` > `start`); `days`: lista no vacía y sin repetidos de 1 (lunes) … 7 (domingo)                                                                                                                                                                                                                                                                                  | —                   |
+| `brand.displayName`                                | Texto                                                                                                                                                                                                                                                                                                                                                                                                            | Sí                  |
+| `brand.domain`                                     | Nombre de dominio, sin esquema ni ruta                                                                                                                                                                                                                                                                                                                                                                           | Sí                  |
+| `brand.logo`                                       | Ruta en Cloud Storage o en `content/`                                                                                                                                                                                                                                                                                                                                                                            | Sí                  |
+| `brand.primaryColor`                               | `#RRGGBB`                                                                                                                                                                                                                                                                                                                                                                                                        | No                  |
+| `infra.firebaseProjects.dev` / `.prod`             | ID de proyecto (6–30 caracteres: minúsculas, dígitos y `-`)                                                                                                                                                                                                                                                                                                                                                      | No                  |
+| `infra.region`                                     | Región de Google Cloud (formato `<área>-<zona><n>`)                                                                                                                                                                                                                                                                                                                                                              | Sí                  |
+| `infra.bigqueryLocation`                           | Multirregión en mayúsculas o región de Google Cloud                                                                                                                                                                                                                                                                                                                                                              | Sí                  |
+| `channels.crm.provider`                            | `hubspot` · `pipedrive` · `memory`. `memory` es un adaptador en memoria solo para desarrollo, hasta el ADR de CRM; `hubspot` y `pipedrive` aún no tienen adaptador y la tarea `crm.upsert` se registra como `skipped` ([spec 003](specs/003-on-lead-created.md))                                                                                                                                                 | No                  |
+| `channels.crm.tokenSecret`                         | `secret:NOMBRE`                                                                                                                                                                                                                                                                                                                                                                                                  | No                  |
+| `channels.whatsapp.bsp`                            | `meta_cloud` · `respond_io` · `360dialog` · `other`. `meta_cloud` es la Cloud API de Meta sin intermediario, el primer adaptador ([ADR 0007](adr/0007-whatsapp-cloud-api-adaptador.md)); los demás aún no tienen adaptador                                                                                                                                                                                       | No                  |
+| `channels.whatsapp.number`                         | E.164 (`+` y 7–15 dígitos)                                                                                                                                                                                                                                                                                                                                                                                       | Solo en `draft`     |
+| `channels.whatsapp.webhookSecret`                  | `secret:NOMBRE`. Firma `X-Hub-Signature-256` de las entregas. Con `meta_cloud` es el secreto de la app de Meta (`secret:META_APP_SECRET`), el mismo que usa `metaLeadWebhook`                                                                                                                                                                                                                                    | No                  |
+| `channels.whatsapp.cloudApi`                       | Objeto estricto con la configuración de la Cloud API de Meta ([spec 006](specs/006-whatsapp-ingesta.md)). Obligatorio si `bsp` es `meta_cloud`, también en `draft`; con otros `bsp` es opcional y no se usa                                                                                                                                                                                                      | —                   |
+| `channels.whatsapp.cloudApi.phoneNumberId`         | Solo dígitos. ID del número en WhatsApp Manager (no es el número de teléfono). Con `meta_cloud`, obligatorio fuera de `draft`                                                                                                                                                                                                                                                                                    | Solo en `draft`     |
+| `channels.whatsapp.cloudApi.accessTokenSecret`     | `secret:NOMBRE`. Token de acceso de la Cloud API (usuario del sistema)                                                                                                                                                                                                                                                                                                                                           | No                  |
+| `channels.whatsapp.cloudApi.verifyTokenSecret`     | `secret:NOMBRE`. Token de verificación del `GET` de suscripción del webhook                                                                                                                                                                                                                                                                                                                                      | No                  |
+| `channels.whatsapp.templates`                      | Objeto estricto opcional con las plantillas aprobadas en WhatsApp Manager ([spec 006](specs/006-whatsapp-ingesta.md))                                                                                                                                                                                                                                                                                            | —                   |
+| `channels.whatsapp.templates.welcome`              | Opcional. Plantilla de bienvenida a los leads de landing y de Meta Lead Ads con teléfono. Sin ella no se activa la tarea `whatsapp.welcome`. El texto vive en `instances/<id>/content/whatsapp-templates.md` y se registra a mano en WhatsApp Manager                                                                                                                                                            | —                   |
+| `channels.whatsapp.templates.welcome.name`         | Nombre de la plantilla en Meta: minúsculas, dígitos y `_`                                                                                                                                                                                                                                                                                                                                                        | No                  |
+| `channels.whatsapp.templates.welcome.language`     | Código de idioma de la plantilla en Meta (p. ej. `es` o `es_MX`)                                                                                                                                                                                                                                                                                                                                                 | No                  |
+| `channels.whatsapp.templates.welcome.fallbackName` | Texto no vacío para el parámetro `{{1}}` (nombre de pila) cuando el lead no trae nombre                                                                                                                                                                                                                                                                                                                          | No                  |
+| `channels.email`                                   | Opcional. Obligatorio si `agency.notify.channel` o `partner.notify.channel` es `email`. Envío con la extensión Trigger Email (ver [Email: extensión Trigger Email](#email-extensión-trigger-email))                                                                                                                                                                                                              | —                   |
+| `channels.email.from`                              | Remitente (`dirección` o `Nombre <dirección>`) del dominio de la instancia. Si no está vacío, se escribe como `from` en cada documento de `mail`; vacío: el remitente por defecto de la extensión                                                                                                                                                                                                                | Solo en `draft`     |
+| `channels.email.smtpSecret`                        | `secret:NOMBRE`: credencial SMTP (URI de conexión) que usa la extensión. El código del motor no la lee                                                                                                                                                                                                                                                                                                           | No                  |
+| `channels.meta.pixelId` / `.pageId`                | Dígitos                                                                                                                                                                                                                                                                                                                                                                                                          | Sí                  |
+| `channels.meta.adAccountId`                        | Dígitos, con prefijo `act_` opcional                                                                                                                                                                                                                                                                                                                                                                             | Sí                  |
+| `channels.meta.capiTokenSecret`                    | `secret:NOMBRE`: token de la Conversions API con el que `metaCapiLeadTask` envía el evento `Lead` (ver [Meta Conversions API](#meta-conversions-api)). Solo se ata a la función si `pixelId` no está vacío                                                                                                                                                                                                       | No                  |
+| `channels.meta.pageTokenSecret`                    | `secret:NOMBRE`: token de página con el que `processMetaInbox` lee los leads de la Graph API ([spec 004](specs/004-meta-lead-ads-ingesta.md))                                                                                                                                                                                                                                                                    | No                  |
+| `channels.meta.leadForm.fieldMap`                  | Opcional (por defecto `{}`). Clave de la pregunta personalizada del formulario de Lead Ads → campo destino (`travelMonth` · `paxAdults` · `paxChildren` · `budgetRange` · `segment` · `notes` · `marketingConsent`) o `{ field, values }` para opción múltiple (respuesta → valor). Se rechazan destinos desconocidos y valores de `values` que no validen contra su destino (p. ej. `travelMonth` en `AAAA-MM`) | Sí                  |
+| `channels.web`                                     | Obligatorio en el YAML (sin valor por defecto, como `channels.whatsapp`). Claves de la app web de Firebase que usa el formulario de lead de las landings con App Check (ver [Formulario web: App Check](#formulario-web-app-check)). Objeto estricto                                                                                                                                                             | —                   |
+| `channels.web.recaptchaSiteKey`                    | Clave del sitio de reCAPTCHA Enterprise que usa App Check (letras, dígitos, `-` y `_`; 20 caracteres o más)                                                                                                                                                                                                                                                                                                      | Solo en `draft`     |
+| `channels.web.firebaseApiKey`                      | `apiKey` de la app web de Firebase (`AIza…`)                                                                                                                                                                                                                                                                                                                                                                     | Solo en `draft`     |
+| `channels.web.firebaseAppId`                       | `appId` de la app web de Firebase (`1:<número>:web:<hex>`)                                                                                                                                                                                                                                                                                                                                                       | Solo en `draft`     |
+| `channels.gtmId`                                   | `GTM-…`                                                                                                                                                                                                                                                                                                                                                                                                          | Sí                  |
+| `channels.ga4MeasurementId`                        | `G-…`                                                                                                                                                                                                                                                                                                                                                                                                            | Sí                  |
+| `segments[]`                                       | Lista no vacía de objetos `{ id, label }`; `id` es un identificador único en la lista; `label` en el idioma del mercado                                                                                                                                                                                                                                                                                          | `label`: sí         |
+| `pricing.budgetRanges[]`                           | Lista de rangos por persona: `<N`, `N-M` o `>N` (puede estar vacía)                                                                                                                                                                                                                                                                                                                                              | —                   |
+| `sla.warnAfterMinutes` / `.breachAfterMinutes`     | Enteros positivos; `breachAfterMinutes` > `warnAfterMinutes`                                                                                                                                                                                                                                                                                                                                                     | No                  |
+| `compliance.dataRetentionMonths`                   | Entero positivo                                                                                                                                                                                                                                                                                                                                                                                                  | No                  |
+| `compliance.internationalTransfer`                 | `scc` · `adequacy` · `none`                                                                                                                                                                                                                                                                                                                                                                                      | No                  |
+| `commission.model`                                 | `fee` · `commission` · `fee_plus_commission`                                                                                                                                                                                                                                                                                                                                                                     | No                  |
+| `commission.rate`                                  | Fracción entre 0 y 1 (`0.1` = 10 %)                                                                                                                                                                                                                                                                                                                                                                              | `0` solo en `draft` |
+| `agents.qualification.enabled`                     | Booleano                                                                                                                                                                                                                                                                                                                                                                                                         | No                  |
+| `agents.qualification.mode`                        | `assisted` · `autonomous` (este último requiere ADR)                                                                                                                                                                                                                                                                                                                                                             | No                  |
+| `agents.proposal.enabled`                          | Booleano                                                                                                                                                                                                                                                                                                                                                                                                         | No                  |
+| `agents.persona.name`                              | Texto                                                                                                                                                                                                                                                                                                                                                                                                            | Sí                  |
+| `features.mcpCatalog`                              | Booleano                                                                                                                                                                                                                                                                                                                                                                                                         | No                  |
 
 ### `MarketPack` (`packages/markets/<iso>`)
 
-| Campo | Tipo y validación |
-| --- | --- |
-| `country` | ISO 3166-1 alfa-2 del mercado emisor |
-| `locale` | BCP 47: idioma y variante de los textos para viajeros |
-| `currency` | ISO 4217: moneda en la que se muestran los precios orientativos |
-| `timezone` | IANA: zona horaria del mercado |
-| `phoneDefaultRegion` | ISO 3166-1 alfa-2: región para interpretar teléfonos sin prefijo |
-| `businessHours` | Horario de atención por defecto (mismo formato que `market.businessHours`) |
-| `legalRegime` | Régimen de protección de datos: `gdpr` · `ccpa` · `lgpd` · `other` |
-| `dataRegions` | Lista no vacía y sin repetidos de regiones de Google Cloud permitidas para los datos |
-| `bigqueryLocation` | Ubicación de BigQuery exigida (multirregión o región) |
-| `dataRetentionMonths` | Entero positivo: conservación por defecto de leads sin venta |
-| `internationalTransferWithoutAdequacy` | `scc` · `adequacy` · `none`: mecanismo exigido si el destino no tiene decisión de adecuación para este mercado |
-| `aiDisclosure` | `{ text, version }`: aviso de que el viajero habla con una IA, en el idioma del mercado |
-| `legalTexts` | `{ version, privacyNotice, commercialConsent, marketingConsent?, cookieBanner?, pages }`: textos legales base con una versión común |
-| `legalTexts.pages` | `[{ slug, title, body }]`: páginas legales completas que publica la plantilla de landings en `/legal/<slug>`. Al menos una, con slugs en kebab-case y sin repetidos |
-| `legalTexts.privacyPageSlug` | Slug (kebab-case) de `legalTexts.pages` con la página de privacidad. Debe coincidir con el `slug` de alguna página; si no, falla la validación. El aviso de privacidad del formulario enlaza a `/legal/<privacyPageSlug>` |
-| `priceDisclaimer` | Texto: aviso de precios orientativos |
-| `agentTone` | Texto: tono del agente para los prompts |
-| `landingUi` | Textos de interfaz de la plantilla de landings, en el idioma del mercado (ver abajo). Obligatorio; no es una clave bloqueable |
-| `contentGuardrails` | Opcional. `{ forbiddenClaims }`: lista no vacía y sin repetidos de frases, en el idioma del mercado, que el contenido generado con IA no puede contener porque prometen disponibilidad, una reserva confirmada o un precio final (regla 2). Se comparan sin mayúsculas ni tildes y como frase completa; usa frases, no palabras sueltas, para no bloquear preguntas legítimas. `pnpm instance:landing:generate` se niega a ejecutarse si el pack no lo define. No es una clave bloqueable: `InstanceConfig` no tiene campo para sobrescribirlo. En la configuración resuelta queda en `marketPack.contentGuardrails` |
-| `locked` | Lista sin repetidos de claves de este pack que la instancia no puede sobrescribir: `locale`, `currency`, `timezone`, `phoneDefaultRegion`, `businessHours`, `legalRegime`, `dataRegions`, `bigqueryLocation`, `dataRetentionMonths`, `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`, `priceDisclaimer`, `agentTone` |
+| Campo                                  | Tipo y validación                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `country`                              | ISO 3166-1 alfa-2 del mercado emisor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `locale`                               | BCP 47: idioma y variante de los textos para viajeros                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `currency`                             | ISO 4217: moneda en la que se muestran los precios orientativos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `timezone`                             | IANA: zona horaria del mercado                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `phoneDefaultRegion`                   | ISO 3166-1 alfa-2: región para interpretar teléfonos sin prefijo                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `businessHours`                        | Horario de atención por defecto (mismo formato que `market.businessHours`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `legalRegime`                          | Régimen de protección de datos: `gdpr` · `ccpa` · `lgpd` · `other`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `dataRegions`                          | Lista no vacía y sin repetidos de regiones de Google Cloud permitidas para los datos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `bigqueryLocation`                     | Ubicación de BigQuery exigida (multirregión o región)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `dataRetentionMonths`                  | Entero positivo: conservación por defecto de leads sin venta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `internationalTransferWithoutAdequacy` | `scc` · `adequacy` · `none`: mecanismo exigido si el destino no tiene decisión de adecuación para este mercado                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `aiDisclosure`                         | `{ text, version }`: aviso de que el viajero habla con una IA, en el idioma del mercado                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `legalTexts`                           | `{ version, privacyNotice, commercialConsent, marketingConsent?, cookieBanner?, pages }`: textos legales base con una versión común                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `legalTexts.pages`                     | `[{ slug, title, body }]`: páginas legales completas que publica la plantilla de landings en `/legal/<slug>`. Al menos una, con slugs en kebab-case y sin repetidos                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `legalTexts.privacyPageSlug`           | Slug (kebab-case) de `legalTexts.pages` con la página de privacidad. Debe coincidir con el `slug` de alguna página; si no, falla la validación. El aviso de privacidad del formulario enlaza a `/legal/<privacyPageSlug>`                                                                                                                                                                                                                                                                                                                                                                                            |
+| `priceDisclaimer`                      | Texto: aviso de precios orientativos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `agentTone`                            | Texto: tono del agente para los prompts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `landingUi`                            | Textos de interfaz de la plantilla de landings, en el idioma del mercado (ver abajo). Obligatorio; no es una clave bloqueable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `contentGuardrails`                    | Opcional. `{ forbiddenClaims }`: lista no vacía y sin repetidos de frases, en el idioma del mercado, que el contenido generado con IA no puede contener porque prometen disponibilidad, una reserva confirmada o un precio final (regla 2). Se comparan sin mayúsculas ni tildes y como frase completa; usa frases, no palabras sueltas, para no bloquear preguntas legítimas. `pnpm instance:landing:generate` se niega a ejecutarse si el pack no lo define. No es una clave bloqueable: `InstanceConfig` no tiene campo para sobrescribirlo. En la configuración resuelta queda en `marketPack.contentGuardrails` |
+| `locked`                               | Lista sin repetidos de claves de este pack que la instancia no puede sobrescribir: `locale`, `currency`, `timezone`, `phoneDefaultRegion`, `businessHours`, `legalRegime`, `dataRegions`, `bigqueryLocation`, `dataRetentionMonths`, `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`, `priceDisclaimer`, `agentTone`                                                                                                                                                                                                                                                                            |
 
 Las versiones (`aiDisclosure.version`, `legalTexts.version`) son `draft` o un identificador como `1.0.0` o `2026-01`. Los textos no pueden estar vacíos.
 
@@ -226,34 +226,34 @@ Las versiones (`aiDisclosure.version`, `legalTexts.version`) son `draft` o un id
 
 `landingUi` agrupa los textos fijos de la interfaz de las landings, para que los componentes no escriban textos para viajeros. Es un objeto estricto y todos sus textos son no vacíos:
 
-| Campo | Uso |
-| --- | --- |
-| `aiImageLabel` | Etiqueta visible junto a un medio con `aiGenerated: true` |
-| `draftNotice` | Texto de la banda de borrador que se muestra junto al icono ⚠ mientras la instancia está en `status: draft` |
-| `priceFrom` | Plantilla del precio orientativo; debe contener `{price}`, que se sustituye por el precio ya formateado (p. ej. «Desde {price} por persona») |
-| `sectionTitles` | `{ itinerary, gallery, includes, bestSeason, priceGuidance, faq, trust }`: títulos de las secciones |
-| `dayLabel` | Plantilla de la etiqueta de cada día del itinerario; debe contener `{day}` (p. ej. «Día {day}») |
-| `includedLabel`, `notIncludedLabel` | Encabezados de las listas de lo que incluye y no incluye el viaje |
-| `trust` | `{ phoneLabel, agencyLabel }`: etiquetas del bloque de confianza |
-| `whatsappCta` | Texto del botón de WhatsApp |
-| `heroCta` | Texto del botón principal del `Hero` y de la barra fija de contacto en móvil; ambos enlazan a `#contact` |
-| `videoPlay`, `videoPause` | Etiquetas accesibles del control para reproducir o pausar el vídeo del hero (cuando `hero.media.kind === "video"`) |
-| `form` | Textos del formulario de lead (ver abajo) |
+| Campo                               | Uso                                                                                                                                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aiImageLabel`                      | Etiqueta visible junto a un medio con `aiGenerated: true`                                                                                    |
+| `draftNotice`                       | Texto de la banda de borrador que se muestra junto al icono ⚠ mientras la instancia está en `status: draft`                                  |
+| `priceFrom`                         | Plantilla del precio orientativo; debe contener `{price}`, que se sustituye por el precio ya formateado (p. ej. «Desde {price} por persona») |
+| `sectionTitles`                     | `{ itinerary, gallery, includes, bestSeason, priceGuidance, faq, trust }`: títulos de las secciones                                          |
+| `dayLabel`                          | Plantilla de la etiqueta de cada día del itinerario; debe contener `{day}` (p. ej. «Día {day}»)                                              |
+| `includedLabel`, `notIncludedLabel` | Encabezados de las listas de lo que incluye y no incluye el viaje                                                                            |
+| `trust`                             | `{ phoneLabel, agencyLabel }`: etiquetas del bloque de confianza                                                                             |
+| `whatsappCta`                       | Texto del botón de WhatsApp                                                                                                                  |
+| `heroCta`                           | Texto del botón principal del `Hero` y de la barra fija de contacto en móvil; ambos enlazan a `#contact`                                     |
+| `videoPlay`, `videoPause`           | Etiquetas accesibles del control para reproducir o pausar el vídeo del hero (cuando `hero.media.kind === "video"`)                           |
+| `form`                              | Textos del formulario de lead (ver abajo)                                                                                                    |
 
 `landingUi.form` es un objeto estricto con estos textos, todos no vacíos. No incluye los textos de consentimiento ni el aviso de privacidad: el formulario los toma de `legalTexts` (`commercialConsent`, `marketingConsent`, `privacyNotice`, `version`). Ningún texto puede prometer precio, disponibilidad ni reserva.
 
-| Campo | Uso |
-| --- | --- |
-| `title` | Título encima del formulario |
-| `intro` | Frase de contexto bajo el título |
-| `nameLabel`, `phoneLabel`, `emailLabel`, `travelMonthLabel`, `adultsLabel`, `childrenLabel` | Etiquetas de los campos |
-| `travelMonthHint` | Ayuda bajo el campo de mes |
-| `submit`, `submitting` | Botón de envío y su texto mientras se envía |
-| `errorRequired`, `errorPhone`, `errorEmail`, `errorConsent` | Errores de campo: obligatorio vacío, teléfono inválido, email inválido y consentimiento obligatorio sin aceptar |
-| `errorInvalid` | Formato no válido (mes, número de personas, niños sin adultos) |
-| `errorGeneric` | Error general (rechazo de App Check, límite de peticiones o fallo de red). No revela la causa |
-| `thanksTitle`, `thanksBody` | Título y cuerpo de la pantalla de gracias |
-| `thanksWhatsapp` | Texto del botón a WhatsApp de la pantalla de gracias |
+| Campo                                                                                       | Uso                                                                                                             |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `title`                                                                                     | Título encima del formulario                                                                                    |
+| `intro`                                                                                     | Frase de contexto bajo el título                                                                                |
+| `nameLabel`, `phoneLabel`, `emailLabel`, `travelMonthLabel`, `adultsLabel`, `childrenLabel` | Etiquetas de los campos                                                                                         |
+| `travelMonthHint`                                                                           | Ayuda bajo el campo de mes                                                                                      |
+| `submit`, `submitting`                                                                      | Botón de envío y su texto mientras se envía                                                                     |
+| `errorRequired`, `errorPhone`, `errorEmail`, `errorConsent`                                 | Errores de campo: obligatorio vacío, teléfono inválido, email inválido y consentimiento obligatorio sin aceptar |
+| `errorInvalid`                                                                              | Formato no válido (mes, número de personas, niños sin adultos)                                                  |
+| `errorGeneric`                                                                              | Error general (rechazo de App Check, límite de peticiones o fallo de red). No revela la causa                   |
+| `thanksTitle`, `thanksBody`                                                                 | Título y cuerpo de la pantalla de gracias                                                                       |
+| `thanksWhatsapp`                                                                            | Texto del botón a WhatsApp de la pantalla de gracias                                                            |
 
 En la configuración resuelta queda en `marketPack.landingUi` de `generated/instance.json`.
 
@@ -269,13 +269,13 @@ Fuera de `draft`, el build de la plantilla exige que `brand.displayName`, `brand
 
 `findLockedOverrides(market, instance)` (`@tla/shared`) es una función pura que lista los campos de la instancia que sobrescriben una clave de `market.locked`, como `{ key, path, expected, actual, message }`. Solo comprueba las claves bloqueadas por el pack, y un valor vacío (`""`, instancia en `draft`) u omitido no cuenta como sobrescritura.
 
-| Clave bloqueada | Campo de la instancia | Regla |
-| --- | --- | --- |
-| `dataRegions` | `infra.region` | Debe estar en la lista |
-| `bigqueryLocation` | `infra.bigqueryLocation` | Debe ser igual |
-| `locale`, `currency`, `timezone`, `phoneDefaultRegion`, `businessHours` | `market.<clave>` | Si se indica, debe ser igual (los días de `businessHours` se comparan sin orden) |
-| `dataRetentionMonths` | `compliance.dataRetentionMonths` | Debe ser igual |
-| `legalRegime`, `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`, `priceDisclaimer`, `agentTone` | — | Sin campo en `InstanceConfig`, que es estricto: la instancia no puede sobrescribirlas |
+| Clave bloqueada                                                                                                     | Campo de la instancia            | Regla                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| `dataRegions`                                                                                                       | `infra.region`                   | Debe estar en la lista                                                                |
+| `bigqueryLocation`                                                                                                  | `infra.bigqueryLocation`         | Debe ser igual                                                                        |
+| `locale`, `currency`, `timezone`, `phoneDefaultRegion`, `businessHours`                                             | `market.<clave>`                 | Si se indica, debe ser igual (los días de `businessHours` se comparan sin orden)      |
+| `dataRetentionMonths`                                                                                               | `compliance.dataRetentionMonths` | Debe ser igual                                                                        |
+| `legalRegime`, `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`, `priceDisclaimer`, `agentTone` | —                                | Sin campo en `InstanceConfig`, que es estricto: la instancia no puede sobrescribirlas |
 
 `compliance.internationalTransfer` no se compara con `internationalTransferWithoutAdequacy`: depende de la decisión de adecuación del destino y es una regla cruzada aparte.
 
@@ -290,17 +290,17 @@ El build o arranque de landings (`prebuild` / `predev`: `scripts/sync-media.mjs`
 
 ### `DestinationPack` (`packages/destinations/<iso>`)
 
-| Campo | Tipo y validación |
-| --- | --- |
-| `country` | ISO 3166-1 alfa-2 del destino |
-| `currency` | ISO 4217: moneda local |
-| `timezone` | IANA: zona horaria por defecto de la agencia |
-| `regions[]` | Lista no vacía de `{ id, label }` con `id` único: taxonomía de regiones con la que se clasifican los tours |
-| `seasons[]` | Lista de `{ id, label, months, regions? }`: `id` único, `months` de 1 a 12 sin repetidos, `regions` (opcional) con ids de `regions[]`; si se omite, la temporada aplica a todo el destino |
-| `markets` | Objeto con al menos un mercado; la clave es el código ISO 3166-1 alfa-2 del mercado emisor (mayúsculas, como `market.country`) |
-| `markets.<PAÍS>.entryRequirements[]` | Lista no vacía de fuentes oficiales `{ label, url }` (URL `https://`) de requisitos de entrada |
-| `markets.<PAÍS>.travelAdvice[]` | Lista no vacía de fuentes oficiales `{ label, url }` de avisos de viaje del mercado sobre el destino |
-| `markets.<PAÍS>.adequacyDecision` | Booleano: si el destino tiene decisión de adecuación de protección de datos para ese mercado (determina si aplica `internationalTransferWithoutAdequacy`) |
+| Campo                                | Tipo y validación                                                                                                                                                                         |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `country`                            | ISO 3166-1 alfa-2 del destino                                                                                                                                                             |
+| `currency`                           | ISO 4217: moneda local                                                                                                                                                                    |
+| `timezone`                           | IANA: zona horaria por defecto de la agencia                                                                                                                                              |
+| `regions[]`                          | Lista no vacía de `{ id, label }` con `id` único: taxonomía de regiones con la que se clasifican los tours                                                                                |
+| `seasons[]`                          | Lista de `{ id, label, months, regions? }`: `id` único, `months` de 1 a 12 sin repetidos, `regions` (opcional) con ids de `regions[]`; si se omite, la temporada aplica a todo el destino |
+| `markets`                            | Objeto con al menos un mercado; la clave es el código ISO 3166-1 alfa-2 del mercado emisor (mayúsculas, como `market.country`)                                                            |
+| `markets.<PAÍS>.entryRequirements[]` | Lista no vacía de fuentes oficiales `{ label, url }` (URL `https://`) de requisitos de entrada                                                                                            |
+| `markets.<PAÍS>.travelAdvice[]`      | Lista no vacía de fuentes oficiales `{ label, url }` de avisos de viaje del mercado sobre el destino                                                                                      |
+| `markets.<PAÍS>.adequacyDecision`    | Booleano: si el destino tiene decisión de adecuación de protección de datos para ese mercado (determina si aplica `internationalTransferWithoutAdequacy`)                                 |
 
 ## Validación
 
@@ -313,15 +313,15 @@ Para cada instancia comprueba, en este orden:
 3. **Carpeta** (`[instance-id]`): `id` coincide con el nombre de la carpeta.
 4. **Reglas cruzadas** con los packs del registro (`@tla/markets`, `@tla/destinations`), con `validateInstanceRules` de `@tla/shared`:
 
-| Regla | Campo | Falla si |
-| --- | --- | --- |
-| `pack-missing` | `market.country` / `destination.country` | No existe el pack referenciado. Las reglas que necesitan ese pack no se evalúan. |
-| `destination-market-missing` | `market.country` | El pack de destino no tiene entrada `markets.<PAÍS>` para el mercado de la instancia. |
-| `data-region` | `infra.region`, `infra.bigqueryLocation` | La región no está en `dataRegions` del pack de mercado, o la ubicación de BigQuery no es igual a su `bigqueryLocation`. Se aplica con cualquier régimen y el mensaje nombra el mercado y su régimen. Vacías se admiten solo en `draft`. |
-| `locked-override` | Según [Claves bloqueadas](#claves-bloqueadas) | La instancia sobrescribe una clave de `locked` (`findLockedOverrides`), salvo `dataRegions` y `bigqueryLocation`. |
-| `international-transfer` | `compliance.internationalTransfer` | El destino no tiene decisión de adecuación para el mercado (`adequacyDecision: false`) y el valor no es igual a `internationalTransferWithoutAdequacy` del pack de mercado. |
-| `ai-disclosure` | `agents.<agente>.enabled` | Hay un agente activo (`qualification` o `proposal`) y el pack de mercado no trae `aiDisclosure.text`. |
-| `legal-texts-draft` | `status` | La instancia no está en `draft` y `legalTexts.version` del pack de mercado es `draft`, o hay un agente activo y `aiDisclosure.version` es `draft`. |
+| Regla                        | Campo                                         | Falla si                                                                                                                                                                                                                                |
+| ---------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pack-missing`               | `market.country` / `destination.country`      | No existe el pack referenciado. Las reglas que necesitan ese pack no se evalúan.                                                                                                                                                        |
+| `destination-market-missing` | `market.country`                              | El pack de destino no tiene entrada `markets.<PAÍS>` para el mercado de la instancia.                                                                                                                                                   |
+| `data-region`                | `infra.region`, `infra.bigqueryLocation`      | La región no está en `dataRegions` del pack de mercado, o la ubicación de BigQuery no es igual a su `bigqueryLocation`. Se aplica con cualquier régimen y el mensaje nombra el mercado y su régimen. Vacías se admiten solo en `draft`. |
+| `locked-override`            | Según [Claves bloqueadas](#claves-bloqueadas) | La instancia sobrescribe una clave de `locked` (`findLockedOverrides`), salvo `dataRegions` y `bigqueryLocation`.                                                                                                                       |
+| `international-transfer`     | `compliance.internationalTransfer`            | El destino no tiene decisión de adecuación para el mercado (`adequacyDecision: false`) y el valor no es igual a `internationalTransferWithoutAdequacy` del pack de mercado.                                                             |
+| `ai-disclosure`              | `agents.<agente>.enabled`                     | Hay un agente activo (`qualification` o `proposal`) y el pack de mercado no trae `aiDisclosure.text`.                                                                                                                                   |
+| `legal-texts-draft`          | `status`                                      | La instancia no está en `draft` y `legalTexts.version` del pack de mercado es `draft`, o hay un agente activo y `aiDisclosure.version` es `draft`.                                                                                      |
 
 5. **Contenido de landings** (`[landing-content]`): cada archivo de `instances/<id>/content/landings/*.json` debe ser JSON válido, cumplir el esquema `LandingContent`, tener `slug` igual al nombre del archivo (sin `.json`) y no colisionar con ningún `slug` de `legalTexts.pages` del pack de mercado ([04-landings.md](04-landings.md#campos-de-landingcontent)).
 
@@ -343,11 +343,11 @@ CI valida **todas** las instancias en cada PR (paso `Validate instances` de `.gi
 
 ## Cómo llega la configuración al código
 
-| Momento | Mecanismo |
-| --- | --- |
-| Build | `pnpm instance:build <id>` resuelve las tres capas y genera `generated/instance.json` para landings, functions y MCP. El código lee siempre de ahí, nunca de constantes. |
-| Runtime | Valores operativos (umbrales de SLA, horario, agentes, flags) se siembran en Firestore `config/*` con `pnpm instance:seed <id> local\|dev` y se pueden ajustar sin redesplegar. |
-| Secretos | Secret Manager del proyecto de la instancia. El YAML solo los nombra. |
+| Momento  | Mecanismo                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build    | `pnpm instance:build <id>` resuelve las tres capas y genera `generated/instance.json` para landings, functions y MCP. El código lee siempre de ahí, nunca de constantes.        |
+| Runtime  | Valores operativos (umbrales de SLA, horario, agentes, flags) se siembran en Firestore `config/*` con `pnpm instance:seed <id> local\|dev` y se pueden ajustar sin redesplegar. |
+| Secretos | Secret Manager del proyecto de la instancia. El YAML solo los nombra.                                                                                                           |
 
 ### Email: extensión Trigger Email
 
@@ -424,11 +424,11 @@ En `apps/`, `functions/` y `packages/shared` no puede aparecer ningún valor pro
 
 Un mercado nuevo no es solo traducir. Antes de activar uno, su pack debe resolver al menos:
 
-| Aspecto | Ejemplo España / UE | Ejemplo otros mercados (a investigar con asesoría local) |
-| --- | --- | --- |
-| Protección de datos | RGPD, cláusulas contractuales tipo si el destino no tiene adecuación | Leyes estatales de privacidad, normas de consentimiento para mensajería comercial |
-| Venta de viajes | Vender viajes combinados exige ser agencia con garantías | Algunos estados de EE. UU. exigen registro como *seller of travel* |
-| Transparencia IA | AI Act: avisar de que se habla con una IA | Según jurisdicción |
-| Región de datos | Europa | La que exija o recomiende la normativa |
-| Idioma y tono | es-ES, cercano | en-US, de-DE… con su propio tono |
-| Avisos de viaje oficiales | Ministerio de Asuntos Exteriores | El organismo equivalente del país emisor |
+| Aspecto                   | Ejemplo España / UE                                                  | Ejemplo otros mercados (a investigar con asesoría local)                          |
+| ------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Protección de datos       | RGPD, cláusulas contractuales tipo si el destino no tiene adecuación | Leyes estatales de privacidad, normas de consentimiento para mensajería comercial |
+| Venta de viajes           | Vender viajes combinados exige ser agencia con garantías             | Algunos estados de EE. UU. exigen registro como _seller of travel_                |
+| Transparencia IA          | AI Act: avisar de que se habla con una IA                            | Según jurisdicción                                                                |
+| Región de datos           | Europa                                                               | La que exija o recomiende la normativa                                            |
+| Idioma y tono             | es-ES, cercano                                                       | en-US, de-DE… con su propio tono                                                  |
+| Avisos de viaje oficiales | Ministerio de Asuntos Exteriores                                     | El organismo equivalente del país emisor                                          |

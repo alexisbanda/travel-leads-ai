@@ -138,15 +138,15 @@ Para garantizar que la evolución futura a un formulario web propio (Opción 3 d
 
 ## Casos límite y errores
 
-| Caso | Comportamiento |
-| --- | --- |
-| `instanceId` no existe o es `_template` | Falla antes de llamar al modelo con mensaje claro en el resumen del workflow / comentario del issue; no abre PR. |
-| `slug` no está en kebab-case o colisiona con una página legal (`legalTexts.pages`) | Falla en la validación previa (`validateLandingFiles`); no llama al modelo. |
-| Ya existe `instances/<id>/content/landings/<slug>.json` y `force` no es `true` | Falla antes de llamar al modelo indicando que la landing ya existe. |
-| `segment` no existe en `instance.segments` | Falla antes de llamar al modelo listando los segmentos válidos de la instancia. |
-| El usuario incluye datos que parecen PII (email o teléfono) en `facts` | Un filtro preventivo antes de guardar el brief rechaza textos con patrones de email o teléfono para cumplir la regla 3 de `AGENTS.md`. |
-| El modelo devuelve un precio con moneda en el texto o una frase de `forbiddenClaims` tras el reintento | Falla con código 1, publica las violaciones de `checkContentGuardrails` en el log/issue y no escribe archivos ni abre PR. |
-| Falta el secreto `ANTHROPIC_API_KEY` en GitHub Actions | El job termina de inmediato con el mensaje de credenciales ausentes sin modificar ramas. |
+| Caso                                                                                                   | Comportamiento                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `instanceId` no existe o es `_template`                                                                | Falla antes de llamar al modelo con mensaje claro en el resumen del workflow / comentario del issue; no abre PR.                       |
+| `slug` no está en kebab-case o colisiona con una página legal (`legalTexts.pages`)                     | Falla en la validación previa (`validateLandingFiles`); no llama al modelo.                                                            |
+| Ya existe `instances/<id>/content/landings/<slug>.json` y `force` no es `true`                         | Falla antes de llamar al modelo indicando que la landing ya existe.                                                                    |
+| `segment` no existe en `instance.segments`                                                             | Falla antes de llamar al modelo listando los segmentos válidos de la instancia.                                                        |
+| El usuario incluye datos que parecen PII (email o teléfono) en `facts`                                 | Un filtro preventivo antes de guardar el brief rechaza textos con patrones de email o teléfono para cumplir la regla 3 de `AGENTS.md`. |
+| El modelo devuelve un precio con moneda en el texto o una frase de `forbiddenClaims` tras el reintento | Falla con código 1, publica las violaciones de `checkContentGuardrails` en el log/issue y no escribe archivos ni abre PR.              |
+| Falta el secreto `ANTHROPIC_API_KEY` en GitHub Actions                                                 | El job termina de inmediato con el mensaje de credenciales ausentes sin modificar ramas.                                               |
 
 ## Seguridad y privacidad
 

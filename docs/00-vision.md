@@ -17,12 +17,12 @@ Cada combinación agencia × destino × mercado es una **instancia** (doc 11). E
 
 ## Actores
 
-| Actor | Papel |
-| --- | --- |
-| Agencia receptiva | Opera en el destino. Cotiza, contrata, cobra y opera los viajes. Aporta catálogo y material real |
+| Actor              | Papel                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Agencia receptiva  | Opera en el destino. Cotiza, contrata, cobra y opera los viajes. Aporta catálogo y material real                             |
 | Socio de marketing | Opera en el mercado emisor. Contenido, campañas, primer contacto y calificación. Factura servicios de marketing a la agencia |
-| Viajero | Persona del mercado emisor interesada en viajar al destino |
-| Motor | Este repositorio: infraestructura común a todas las instancias |
+| Viajero            | Persona del mercado emisor interesada en viajar al destino                                                                   |
+| Motor              | Este repositorio: infraestructura común a todas las instancias                                                               |
 
 ## Alcance del motor
 
@@ -56,13 +56,13 @@ Las obligaciones concretas (protección de datos, venta de viajes, transparencia
 
 ## Métricas de éxito de un piloto (3 meses por instancia)
 
-| Métrica | Definición |
-| --- | --- |
-| CPL | Coste publicitario / leads registrados |
-| % calificados | Leads con fechas, personas y producto definidos / leads |
+| Métrica                     | Definición                                                   |
+| --------------------------- | ------------------------------------------------------------ |
+| CPL                         | Coste publicitario / leads registrados                       |
+| % calificados               | Leads con fechas, personas y producto definidos / leads      |
 | Tiempo de primera respuesta | Mediana entre `createdAt` y primer mensaje humano o asistido |
-| % cotizados | Leads con cotización enviada / leads calificados |
-| % ventas | Ventas / leads calificados |
-| Coste por venta | Coste publicitario / ventas atribuidas |
+| % cotizados                 | Leads con cotización enviada / leads calificados             |
+| % ventas                    | Ventas / leads calificados                                   |
+| Coste por venta             | Coste publicitario / ventas atribuidas                       |
 
 Los objetivos numéricos se fijan por instancia con los datos históricos que aporte la agencia.
