@@ -102,7 +102,6 @@ sla:
 
 compliance:
   dataRetentionMonths: 24
-  legalTextsVersion: ""         # TODO: tras revisión del abogado
   internationalTransfer: scc    # Ecuador sin decisión de adecuación de la UE
 
 commission:

@@ -38,7 +38,8 @@ const SETTINGS: MetaLeadSettings = {
   marketCountry: "ES",
   locale: "es-ES", // hardcoding-ok: valor de prueba
   dataRetentionMonths: 24,
-  legalTextsVersion: "1.0.0",
+  // legalTexts.version de un pack de mercado en borrador (#87).
+  consentTextVersion: "draft",
   fieldMap: {
     cuando_quieres_viajar: { field: "travelMonth", values: { marzo_2027: "2027-03" } },
     cuantos_adultos: "paxAdults",
@@ -184,7 +185,7 @@ describe.skipIf(EMULATOR_HOST === "")("processMetaInbox contra el emulador de Fi
       leadId,
       channel: "meta_form",
       purposes: ["contact", "marketing"],
-      textVersion: "1.0.0",
+      textVersion: "draft",
     });
     expect(
       (

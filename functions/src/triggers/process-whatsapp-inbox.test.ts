@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { FieldValue, Timestamp, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { describe, expect, it, vi } from "vitest";
-import type { WhatsappInboundEvent, WhatsappStatusEvent } from "@tla/shared";
+import type {
+  ResolvedInstanceConfig,
+  WhatsappInboundEvent,
+  WhatsappStatusEvent,
+} from "@tla/shared";
 import type {
   IngestOutcome,
   IngestTransactionContext,
@@ -20,6 +24,7 @@ import {
   type ApplyWhatsappStatusRequest,
   type ProcessWhatsappInboxDeps,
   type ProcessWhatsappInboxLogFields,
+  whatsappLeadSettingsFrom,
 } from "./process-whatsapp-inbox.js";
 
 const NOW = new Date("2030-01-15T10:00:00.000Z");
@@ -55,6 +60,19 @@ const write = (event: WhatsappInboundEvent, extra: Record<string, unknown> = {})
   after: inboxDoc(event, extra),
 });
 
+/**
+ * Configuración resuelta mínima con lo que leen los ajustes del mapeo. La versión
+ * del consentimiento solo existe en `marketPack.legalTexts.version` (#87).
+ */
+function resolvedConfig(packVersion: string): ResolvedInstanceConfig {
+  return {
+    market: { country: "YY", locale: "xx-YY", phoneDefaultRegion: "YY" },
+    compliance: { dataRetentionMonths: 24, internationalTransfer: "scc" },
+    channels: { meta: {} },
+    marketPack: { legalTexts: { version: packVersion } },
+  } as unknown as ResolvedInstanceConfig;
+}
+
 function setup(
   episode: IngestOutcome["episode"] = "new_lead",
   alreadyProcessed = false,
@@ -71,7 +89,7 @@ function setup(
       marketCountry: "YY",
       locale: "xx-YY",
       dataRetentionMonths: 24,
-      legalTextsVersion: "2026-01",
+      consentTextVersion: "2026-01",
     }),
     newId: () => `01ARZ3NDEKTSV4RRFFQ69G5FA${n++}`,
     now: () => NOW,
@@ -172,6 +190,39 @@ describe("processWhatsappInbox", () => {
     expect(deps.applyStatus).not.toHaveBeenCalled();
     expect(deps.markInboxError).not.toHaveBeenCalled();
   });
+
+  it("crea el lead con la versión de legalTexts.version del pack de mercado (#87)", async () => {
+    const base = setup();
+    const settings = whatsappLeadSettingsFrom(resolvedConfig("draft"));
+    expect(settings.consentTextVersion).toBe("draft");
+    const deps = { ...base.deps, settings: () => settings };
+    await expect(createProcessWhatsappInboxHandler(deps)(write(TEXT))).resolves.toBe("created");
+    expect(deps.markInboxError).not.toHaveBeenCalled();
+    expect(base.requests[0]?.newLead.lead.source).toBe("whatsapp");
+    expect(base.requests[0]?.newLead.consent).toMatchObject({
+      purposes: ["contact"],
+      channel: "whatsapp",
+      textVersion: "draft",
+    });
+  });
+
+  it.each(["", "v 1"])(
+    "legalTexts.version %j del pack → inbox error invalid_text_version sin lead",
+    async (version) => {
+      const base = setup();
+      const deps = {
+        ...base.deps,
+        settings: () => whatsappLeadSettingsFrom(resolvedConfig(version)),
+      };
+      await expect(createProcessWhatsappInboxHandler(deps)(write(TEXT))).resolves.toBe("error");
+      expect(deps.markInboxError).toHaveBeenCalledWith(
+        `wa_in_${TEXT.messageId}`,
+        "invalid_text_version",
+        NOW,
+      );
+      expect(deps.runIngestTransaction).not.toHaveBeenCalled();
+    },
+  );
 
   it("teléfono inválido → inbox error invalid_phone y ninguna transacción", async () => {
     const { handler, deps } = setup();
