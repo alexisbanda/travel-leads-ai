@@ -11,5 +11,6 @@ Los flujos con varias piezas (p. ej. webhook → inbox → lead → tareas) empi
 | [005](005-sla-watchdog.md)                          | Vigilancia del SLA de primera respuesta (`slaWatchdog`)                     | Implementada |
 | [006](006-whatsapp-ingesta.md)                      | Ingesta de WhatsApp (webhook → inbox → lead → mensajes)                     | Implementada |
 | [007](007-generacion-landings-formulario-online.md) | Generación de landings desde formulario online (GitOps → PR + vista previa) | Borrador     |
+| [008](008-asistente-landing.md)                     | Asistente de la landing (chat → lead)                                       | Borrador     |
 
 Próximas: agente de calificación, webhook del CRM y conversión offline, ingesta del catálogo.
