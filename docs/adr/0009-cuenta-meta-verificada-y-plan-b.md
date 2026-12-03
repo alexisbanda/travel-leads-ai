@@ -1,6 +1,6 @@
 # ADR 0009 · Meta: portfolio verificado antes de producción y plan B de proveedor
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-03
 - **Decisores:** equipo del motor y responsable de la instancia
 
@@ -35,7 +35,7 @@ Restricciones:
 
 ## Decisión
 
-Proponemos la opción 3:
+Elegimos la opción 3:
 
 1. **Ningún uso de producción sin un portfolio verificado.** Cada instancia opera desde un portfolio a nombre de una entidad legal real, con los datos del negocio completos, al menos dos administradores con verificación en dos pasos y un _System User_ con permisos mínimos. Las APIs se conectan **después** de verificar. El alta sigue el runbook [`docs/runbooks/meta-alta-cuenta.md`](../runbooks/meta-alta-cuenta.md).
 2. **Un solo portfolio, el de la empresa operadora del motor, verificado.** Para `ec-es`, el dueño es la empresa operadora: se completa con sus datos reales el portfolio que ya existe y se verifica, que es lo que Meta pidió. No se crea otro, porque con el actual bloqueado podría leerse como evasión. Desarrollo y producción se separan dentro del portfolio, **con dos apps y dos números**: la app y el número de prueba para desarrollo, y una app y un número real para producción. Desde la app de desarrollo no se lanzan anuncios ni se atiende tráfico real. Las pruebas que envían a números ficticios usan la Graph API simulada en el emulador (`META_GRAPH_API_BASE_URL`), nunca la API real.
