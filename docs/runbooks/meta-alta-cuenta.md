@@ -58,10 +58,12 @@ Mientras tanto **no crees apps ni conectes APIs** a este portfolio. Mirar las pa
 4. **Webhook.** Pon la URL de producción y el campo `messages`, y suscribe la app a la WABA (`subscribed_apps`).
 5. **Plantillas.** Sube cada una **bien a la primera**:
    - el idioma correcto **antes** de escribir el cuerpo (no se puede cambiar mientras está en revisión);
-   - categoría Utility si es transaccional;
+   - categoría Utilidad solo si el texto se limita a confirmar o gestionar lo que pidió el viajero. Sin invitaciones a conversar, sin promoción y sin texto de baja: cualquiera de esas cosas hace que Meta la reclasifique como Marketing;
    - el número exacto de variables que usa el motor;
    - un texto de ejemplo realista.
-     No borres una plantilla rechazada: su nombre queda bloqueado.
+
+   No borres una plantilla rechazada o mal registrada, porque su nombre queda bloqueado: crea otra con un nombre nuevo. Si Meta reclasifica una plantilla, avisa y da 24 horas para pedir revisión; pídela solo si el texto cumple de verdad las reglas de utilidad. Las reglas y los textos de cada instancia están en `instances/<id>/content/whatsapp-templates.md`.
+
 6. **Ritmo.** Durante las dos primeras semanas, haz pocas acciones al día y prefiere la interfaz a la API para las tareas de configuración.
 
 ## 6. Anuncios (Lead Ads, Click to WhatsApp)

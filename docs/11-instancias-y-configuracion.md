@@ -98,7 +98,7 @@ channels:
       accessTokenSecret: secret:WHATSAPP_ACCESS_TOKEN
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
     templates: # opcional; sin welcome no se activa whatsapp.welcome
-      welcome: { name: bienvenida_lead, language: es, fallbackName: viajero }
+      welcome: { name: confirmacion_solicitud, language: es, fallbackName: viajero }
   email: { from: "", smtpSecret: secret:SMTP_CONNECTION_URI }
   web: { recaptchaSiteKey: "", firebaseApiKey: "", firebaseAppId: "" } # obligatorias fuera de draft
 segments:
