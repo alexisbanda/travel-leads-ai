@@ -38,7 +38,7 @@ Restricciones:
 Proponemos la opción 3:
 
 1. **Ningún uso de producción sin un portfolio verificado.** Cada instancia opera desde un portfolio a nombre de una entidad legal real, con los datos del negocio completos, al menos dos administradores con verificación en dos pasos y un _System User_ con permisos mínimos. Las APIs se conectan **después** de verificar. El alta sigue el runbook [`docs/runbooks/meta-alta-cuenta.md`](../runbooks/meta-alta-cuenta.md).
-2. **El portfolio de pruebas solo se usa para desarrollo.** No se lanzan anuncios desde él. Las pruebas que envían a números ficticios usan la Graph API simulada en el emulador (`META_GRAPH_API_BASE_URL`), nunca la API real.
+2. **Un solo portfolio, el de la empresa operadora del motor, verificado.** Para `ec-es`, el dueño es la empresa operadora: se completa con sus datos reales el portfolio que ya existe y se verifica, que es lo que Meta pidió. No se crea otro, porque con el actual bloqueado podría leerse como evasión. Desarrollo y producción se separan dentro del portfolio, **con dos apps y dos números**: la app y el número de prueba para desarrollo, y una app y un número real para producción. Desde la app de desarrollo no se lanzan anuncios ni se atiende tráfico real. Las pruebas que envían a números ficticios usan la Graph API simulada en el emulador (`META_GRAPH_API_BASE_URL`), nunca la API real.
 3. **Se mantiene la Cloud API directa (ADR 0007) para el piloto.** Se pasa a un BSP si ocurre cualquiera de estas cosas:
    - una segunda restricción del portfolio de producción en 90 días;
    - una apelación sin respuesta en más de 7 días;
@@ -46,9 +46,11 @@ Proponemos la opción 3:
 4. **Respaldo manual siempre disponible.** La agencia mantiene la app WhatsApp Business con saludo y mensaje de ausencia, y la landing enlaza a ese número con `wa.me` si el canal automático cae. El motor no ve esas conversaciones: es un modo degradado y no sustituye al flujo normal.
 5. **Revisión de salud semanal** de la app, el portfolio y la WABA de producción, con la lista del runbook.
 
-Quedan abiertas dos decisiones del responsable de cada instancia:
+Decidido el 2026-12-03: para `ec-es`, el portfolio es el de la empresa operadora (opción de completar y verificar el existente).
 
-- **Dueño del portfolio:** el operador del motor o la agencia. Afecta a la verificación, a la facturación y a quién puede apelar.
+Quedan abiertas:
+
+- **Agencias siguientes:** si cada nueva agencia usa una WABA dentro del portfolio de la operadora o su propio portfolio. Afecta a la verificación, a la facturación y a quién puede apelar. Se decide al dar de alta la segunda instancia.
 - **Coexistencia:** si el número de la agencia funciona a la vez en la app Business y en la Cloud API. Antes hay que comprobar que Meta la admite para el país del número.
 
 ## Consecuencias

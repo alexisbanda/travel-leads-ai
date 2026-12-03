@@ -27,7 +27,7 @@ No empieces hasta tenerlo todo. Completar los datos poco a poco durante varios d
 
 ## 2. Portfolio comercial
 
-1. Créalo en <https://business.facebook.com/> con el **nombre comercial real**. Nada de «Pruebas» ni nombres provisionales.
+1. **Si ya existe un portfolio** (por ejemplo, el que se creó para pruebas), no crees otro: complétalo con los datos reales de la entidad y verifícalo. Crear un portfolio nuevo mientras el anterior tiene una restricción puede leerse como evasión. **Si no existe**, créalo en <https://business.facebook.com/> con el **nombre comercial real**. En ambos casos, nada de «Pruebas» ni nombres provisionales.
 2. En **Configuración del negocio → Información del negocio**, rellena el nombre legal, la dirección, el teléfono, la web y el correo del dominio.
 3. En **Configuración del negocio → Usuarios → Personas**, añade al segundo administrador.
 4. En **Centro de seguridad**, activa la **verificación en dos pasos obligatoria** para todo el portfolio.
@@ -103,6 +103,6 @@ Anota el resultado en el canal del equipo **sin datos personales** (por ejemplo:
 
 ## 9. Reglas para desarrollo y pruebas
 
-- Hay un portfolio de pruebas **separado** del de producción. No lanza anuncios y no se usa para tráfico real.
+- Desarrollo y producción comparten el portfolio verificado, pero cada uno tiene **su app y su número**. Desde la app y el número de prueba no se lanzan anuncios ni se atiende tráfico real.
 - Las pruebas que envían a teléfonos ficticios usan la Graph API simulada en el emulador (`META_GRAPH_API_BASE_URL`, solo con `FUNCTIONS_EMULATOR=true`). Nunca se envía a la API real un número que no sea de alguien del equipo con su consentimiento.
 - Los tokens temporales se copian con el botón de copiar, ya que un token cortado da el error `190`. Se guardan en `functions/.secret.local` (ignorado por git) y nunca se pegan en chats, tickets ni commits.
