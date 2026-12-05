@@ -7,7 +7,7 @@
 | **Desarrollo** (código, docs, copys, research) | Claude Pro (Claude Code) y Gemini Pro (Gemini CLI) | Suscripciones del equipo                                  |
 | **Producción** (agentes que hablan con leads)  | API de Claude y API de Gemini                      | Pago por uso, **facturación aparte** de las suscripciones |
 
-Opción a valorar para producción: consumir Claude y Gemini a través de **Vertex AI** en la región de la instancia. Así la facturación, la región de los datos y los permisos (IAM) quedan en el mismo proyecto de Google Cloud. Ver ADR pendiente.
+En producción, los agentes que pueden tocar datos personales consumen Claude a través de **Vertex AI**, desde el proyecto de la instancia y en el endpoint que fija el pack de mercado ([ADR 0010](adr/0010-acceso-llm-produccion.md)). Así la facturación, la región de los datos y los permisos (IAM) quedan en el mismo proyecto de Google Cloud. Ver «Acceso al LLM».
 
 ## Agente 1 · Calificación (WhatsApp)
 
@@ -130,6 +130,29 @@ Implementación (`functions/src/agents/prompt/compose.ts`, `composePrompt`):
 
 Las evals siguen el mismo esquema: casos del motor (en cualquier idioma, sobre una instancia de prueba) más casos propios de cada instancia en `instances/<id>/evals/`.
 
+## Acceso al LLM
+
+Implementación en `functions/src/integrations/llm/` ([ADR 0010](adr/0010-acceso-llm-produccion.md)). Los agentes usan la interfaz `ChatModel`: `openSession()` abre una conversación y `streamTurn(request, onText)` ejecuta un turno en streaming y devuelve los bloques de la respuesta, el motivo de parada, el modelo que respondió y los tokens. Los tipos de mensajes, herramientas y bloques son los del SDK de Anthropic.
+
+| Proveedor (`TLA_LLM_PROVIDER`) | Cuándo                                                                   | Implementación                                                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vertex`                       | Por defecto. El único admitido desplegado y en el proyecto de producción | `@anthropic-ai/vertex-sdk` en el proyecto de la función (`GCLOUD_PROJECT`), con la ubicación `marketPack.ai.vertexLocation` (doc 11). Sin claves: la cuenta de servicio de las funciones necesita `roles/aiplatform.user` |
+| `anthropic`                    | Solo en local y con datos ficticios (evals)                              | API de Anthropic con las credenciales del desarrollador (`ANTHROPIC_API_KEY` o `ant auth login`)                                                                                                                          |
+| `fake`                         | Por defecto en el emulador; tests                                        | `FakeChatModel`: respuestas guionizadas, sin red. En el emulador repite el mensaje del viajero marcado como `[simulado]`                                                                                                  |
+
+`createChatModel` se niega a crear un proveedor que no sea `vertex` si la función está desplegada (`K_SERVICE` fuera del emulador) o corre en el proyecto `infra.firebaseProjects.prod`, y falla si el pack de mercado no define `ai.vertexLocation`.
+
+Cada petición:
+
+- Lleva el prompt compuesto como sistema con un punto de caché (herramientas y sistema son estables por instancia y se reutilizan entre sesiones) y caché automática para el historial, que cada turno reenvía.
+- Envía las herramientas con `strict: true`. No usa `eager_input_streaming`: las entradas de las herramientas son pequeñas y así el servidor sigue validándolas contra el esquema. El agente las vuelve a validar con Zod antes de usarlas.
+- Usa razonamiento adaptativo (siempre activo en los modelos actuales) con el esfuerzo del agente, y un límite de 60 s con 2 reintentos del SDK ante 429, 5xx y errores de conexión.
+- Si el modelo se niega (`stop_reason: refusal`), el middleware del SDK (`betaRefusalFallbackMiddleware`) reintenta con los modelos de reserva del agente: Vertex AI no tiene `fallbacks` de servidor. Los turnos de una misma sesión se quedan en el modelo que aceptó.
+- Los errores de la API, de cuota o de red llegan como `ChatModelUnavailableError`, con un mensaje sin texto del viajero; el chat responde `llm_unavailable` y la landing muestra el formulario.
+- Los tokens del turno suman los intentos del modelo principal y de las reservas; `budgetTokens` da lo que cuenta para `agents.landing.dailyTokenBudget` (entrada, salida y caché).
+
+El modelo de cada agente está en su carpeta (`functions/src/agents/landing/model-settings.ts`): modelo principal, reservas, esfuerzo y `max_tokens`. Son valores de partida; se fijan con las evals (#59) y, antes de desplegar, se comprueba en Model Garden que están disponibles en la ubicación del pack.
+
 ## Versionado y observabilidad
 
 - Prompts en archivos versionados (`prompt.v3.md`), no en strings dispersos.
@@ -138,10 +161,11 @@ Las evals siguen el mismo esquema: casos del motor (en cualquier idioma, sobre u
 
 ## Selección de modelo
 
-| Tarea                | Criterio                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| Calificación en chat | Modelo rápido y barato con buen tool use; subir de nivel solo si las evals lo justifican   |
-| Propuestas           | Modelo de mayor capacidad; latencia no crítica                                             |
-| Ingesta de PDFs      | Modelo con buen manejo de documentos largos; comparar Claude y Gemini con las mismas evals |
+| Tarea                | Criterio                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Calificación en chat | Modelo rápido y barato con buen tool use; subir de nivel solo si las evals lo justifican                                          |
+| Asistente de landing | Disponible en el endpoint del pack (Model Garden); respuestas cortas con buen tool use. Se fija con las evals del canal web (#59) |
+| Propuestas           | Modelo de mayor capacidad; latencia no crítica                                                                                    |
+| Ingesta de PDFs      | Modelo con buen manejo de documentos largos; comparar Claude y Gemini con las mismas evals                                        |
 
 Las versiones concretas de modelo se fijarán en `config/agents` (hoy, `pnpm instance:seed` siembra ahí la activación, el modo y la persona de cada agente; doc 02) y se cambian con un PR que incluya resultados de evals.

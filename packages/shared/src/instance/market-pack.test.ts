@@ -284,3 +284,30 @@ describe("MarketPack", () => {
     expect(issuePaths(result).some((issue) => issue.startsWith(path))).toBe(true);
   });
 });
+
+describe("MarketPack.ai", () => {
+  it.each([
+    ["la multirregión de bigqueryLocation", "zz"],
+    ["una región de dataRegions", "area-zone1"],
+  ])("acepta %s", (_case, vertexLocation) => {
+    const pack = withValue(validPack, "ai", { vertexLocation });
+    expect(issuePaths(MarketPack.safeParse(pack))).toEqual([]);
+  });
+
+  it.each([
+    ["el endpoint global", "global"],
+    ["otra multirregión", "yy"],
+    ["una región fuera de dataRegions", "area-zone9"],
+    ["un formato inválido", "ZZ"],
+  ])("rechaza %s", (_case, vertexLocation) => {
+    const result = MarketPack.safeParse(withValue(validPack, "ai", { vertexLocation }));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result)).toContain("ai.vertexLocation");
+  });
+
+  it("es opcional y no admite campos de más", () => {
+    expect(MarketPack.safeParse(validPack).success).toBe(true);
+    const extra = withValue(validPack, "ai", { vertexLocation: "zz", model: "x" });
+    expect(MarketPack.safeParse(extra).success).toBe(false);
+  });
+});

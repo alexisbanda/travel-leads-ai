@@ -240,6 +240,9 @@ export const es: MarketPack = MarketPack.parse({
   agentDefaults: {
     landing: { maxTurns: 12, maxToolCallsPerTurn: 4, dailyTokenBudget: 3_000_000 },
   },
+  // Claude en Vertex AI desde el proyecto de la instancia, con el endpoint
+  // multirregión de la UE (ADR 0010).
+  ai: { vertexLocation: "eu" },
   // Capa de mercado de los prompts: prompts/<agente>.v<N>.md (doc 06).
   prompts: readPromptLayersDir(fileURLToPath(new URL("./prompts", import.meta.url))),
   locked: [

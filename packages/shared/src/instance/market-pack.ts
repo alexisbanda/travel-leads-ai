@@ -291,6 +291,52 @@ export const MarketPiiFilter = z
   });
 export type MarketPiiFilter = z.infer<typeof MarketPiiFilter>;
 
+/**
+ * Ubicación del endpoint de Claude en Vertex AI (ADR 0010): `global`, una
+ * multirregión (`<área>` en minúsculas) o una región de Google Cloud. Solo se
+ * valida el formato; la compatibilidad con los datos del pack la comprueba
+ * `MarketPack`.
+ */
+export const VertexLocation = z.string().regex(/^[a-z]+(?:-[a-z]+[0-9]+)?$/, {
+  message: "ubicación de Vertex AI inválida: global, multirregión (p. ej. la del pack) o región",
+});
+export type VertexLocation = z.infer<typeof VertexLocation>;
+
+/** Endpoint `global` de Vertex AI: enruta a cualquier región. */
+export const VERTEX_GLOBAL_LOCATION = "global";
+
+/** Acceso a los LLM desde las instancias del mercado (ADR 0010). */
+export const MarketAi = z
+  .object({
+    /** Ubicación del endpoint de Claude en Vertex AI. */
+    vertexLocation: VertexLocation,
+  })
+  .strict();
+export type MarketAi = z.infer<typeof MarketAi>;
+
+/**
+ * Motivo por el que `vertexLocation` no es compatible con la ubicación de los
+ * datos del pack, o `undefined` si lo es. `global` nunca lo es (enruta fuera
+ * de las regiones del pack); una región tiene que estar en `dataRegions` y una
+ * multirregión tiene que ser la de `bigqueryLocation`.
+ */
+export function vertexLocationProblem(
+  pack: Pick<MarketPack, "dataRegions" | "bigqueryLocation">,
+  vertexLocation: string,
+): string | undefined {
+  if (vertexLocation === VERTEX_GLOBAL_LOCATION) {
+    return `el endpoint ${VERTEX_GLOBAL_LOCATION} puede enrutar fuera de las regiones de datos del pack; usa la multirregión ${pack.bigqueryLocation.toLowerCase()} o una de dataRegions`;
+  }
+  if (vertexLocation.includes("-")) {
+    return pack.dataRegions.includes(vertexLocation)
+      ? undefined
+      : `la región ${vertexLocation} no está en dataRegions del pack (${pack.dataRegions.join(", ")})`;
+  }
+  return vertexLocation.toUpperCase() === pack.bigqueryLocation
+    ? undefined
+    : `la multirregión ${vertexLocation} no coincide con la ubicación de los datos del pack (bigqueryLocation: ${pack.bigqueryLocation})`;
+}
+
 /** Límites del asistente de la landing (spec 008). */
 export const LandingAgentLimits = z
   .object({
@@ -393,6 +439,12 @@ export const MarketPack = z
      * `agents.landing`.
      */
     agentDefaults: z.object({ landing: LandingAgentLimits.optional() }).strict().optional(),
+    /**
+     * Acceso a los LLM (ADR 0010). Opcional en el esquema; los agentes que
+     * hablan con viajeros se niegan a ejecutarse si el pack no lo define. No es
+     * una clave bloqueable: la instancia no tiene campo para sobrescribirlo.
+     */
+    ai: MarketAi.optional(),
     /** Claves que la instancia no puede sobrescribir. */
     locked: z.array(MarketPackLockableKey),
   })
@@ -404,6 +456,16 @@ export const MarketPack = z
         path: ["dataRegions"],
         message: `región de datos repetida: ${region}`,
       });
+    }
+    if (pack.ai !== undefined) {
+      const problem = vertexLocationProblem(pack, pack.ai.vertexLocation);
+      if (problem !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ai", "vertexLocation"],
+          message: problem,
+        });
+      }
     }
     for (const key of duplicates(pack.locked)) {
       ctx.addIssue({

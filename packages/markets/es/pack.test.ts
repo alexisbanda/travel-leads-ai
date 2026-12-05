@@ -261,4 +261,8 @@ describe("registro de packs de mercado", () => {
     expect(es.prompts?.landing?.version).toMatch(/^v[1-9]\d*$/);
     expect(es.prompts?.landing?.text).toContain("## Mercado");
   });
+
+  it("usa el endpoint de Vertex AI de la ubicación de sus datos (ADR 0010)", () => {
+    expect(es.ai?.vertexLocation).toBe(es.bigqueryLocation.toLowerCase());
+  });
 });
