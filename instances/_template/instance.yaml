@@ -126,6 +126,13 @@ agents:
   persona:
     name: ""                    # nombre visible del asistente
     # El aviso de IA y el tono base vienen del pack de mercado y no se pueden desactivar.
+  landing:                      # asistente de la landing (spec 008)
+    enabled: false
+    # Límites opcionales; si se omiten, salen de agentDefaults.landing del pack de mercado.
+    # maxTurns: 12               # mensajes del viajero por sesión (1-20)
+    # maxToolCallsPerTurn: 4     # llamadas a herramientas por turno (0-10)
+    # dailyTokenBudget: 3000000  # tokens por día e instancia
 
 features:
   mcpCatalog: false
+  landingChat: false            # interruptor del chat de la landing (config/flags)

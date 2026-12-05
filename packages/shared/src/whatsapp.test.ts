@@ -3,6 +3,7 @@ import {
   LEAD_MESSAGE_TEXT_MAX,
   LEAD_MESSAGES_SUBCOLLECTION,
   LeadMessage,
+  webChatMessageId,
   WHATSAPP_INBOUND_INBOX_PREFIX,
   WHATSAPP_INBOX_PREFIX,
   WHATSAPP_OUTBOUND_COLLECTION,
@@ -162,6 +163,47 @@ describe("LeadMessage", () => {
     const result = LeadMessage.safeParse(value);
     return result.success ? [] : result.error.issues.map((issue) => issue.path.join("."));
   };
+
+  describe("canal web (spec 008)", () => {
+    const SESSION = "00000000-0000-4000-8000-000000000000";
+    const webIn = {
+      messageId: webChatMessageId(SESSION, 0),
+      channel: "web",
+      direction: "in",
+      author: "traveler",
+      type: "text",
+      text: "Hola",
+      at,
+    };
+    const webOut = {
+      ...webIn,
+      messageId: webChatMessageId(SESSION, 1),
+      direction: "out",
+      author: "agent_web",
+    };
+
+    it("acepta mensajes del viajero y del asistente de la landing", () => {
+      expect(webIn.messageId).toBe(`web_${SESSION}_0`);
+      expect(paths(webIn)).toEqual([]);
+      expect(paths(webOut)).toEqual([]);
+    });
+
+    it.each([
+      ["tipo distinto de text", { ...webOut, type: "image", text: undefined }, "type"],
+      ["autor de WhatsApp en web", { ...webOut, author: "agent_draft" }, "author"],
+      ["messageId sin prefijo web_", { ...webOut, messageId: "wamid.X" }, "messageId"],
+      ["estado de entrega en web", { ...webOut, status: "delivered" }, "status"],
+      ["agent_web fuera de web", { ...webOut, channel: "whatsapp" }, "author"],
+      ["agent_web sin canal (whatsapp)", { ...webOut, channel: undefined }, "author"],
+      ["agent_web entrante", { ...webOut, direction: "in" }, "direction"],
+    ])("rechaza %s", (_case, value, path) => {
+      expect(paths(value)).toContain(path);
+    });
+
+    it("los mensajes sin canal siguen siendo válidos (whatsapp)", () => {
+      expect(paths(inText)).toEqual([]);
+    });
+  });
 
   it("expone la subcolección y el máximo de texto", () => {
     expect(LEAD_MESSAGES_SUBCOLLECTION).toBe("messages");

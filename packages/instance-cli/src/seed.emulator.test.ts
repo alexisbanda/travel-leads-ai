@@ -83,7 +83,7 @@ describe.skipIf(EMULATOR_HOST === "")("instance:seed contra el emulador de Fires
       proposal: { enabled: false },
       persona: { name: "" },
     });
-    expect(docs.flags).toEqual({ mcpCatalog: false });
+    expect(docs.flags).toEqual({ mcpCatalog: false, landingChat: false });
   });
 
   it("es idempotente y conserva los campos añadidos a mano", async () => {

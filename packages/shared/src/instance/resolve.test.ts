@@ -209,6 +209,63 @@ describe("resolveInstance", () => {
     expect(result.ok && "instancePrompts" in result.config).toBe(false);
   });
 
+  it("agents.landing: apagado por defecto y con los límites del pack", () => {
+    const config = resolved();
+    expect(config.agents.landing).toEqual({ enabled: false });
+    const withDefaults = resolveInstance(conforming, {
+      ...packs,
+      market: MarketPack.parse({
+        ...market,
+        agentDefaults: {
+          landing: { maxTurns: 10, maxToolCallsPerTurn: 3, dailyTokenBudget: 1000 },
+        },
+      }),
+    });
+    if (!withDefaults.ok) throw new Error(JSON.stringify(withDefaults.issues));
+    expect(withDefaults.config.agents.landing).toEqual({
+      enabled: false,
+      maxTurns: 10,
+      maxToolCallsPerTurn: 3,
+      dailyTokenBudget: 1000,
+    });
+  });
+
+  it("agents.landing: la instancia gana sobre el pack", () => {
+    const instance = withValue(conforming, "agents.landing", { enabled: true, maxTurns: 5 });
+    const result = resolveInstance(instance, {
+      ...packs,
+      market: MarketPack.parse({
+        ...market,
+        agentDefaults: {
+          landing: { maxTurns: 10, maxToolCallsPerTurn: 3, dailyTokenBudget: 1000 },
+        },
+      }),
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    expect(result.config.agents.landing).toEqual({
+      enabled: true,
+      maxTurns: 5,
+      maxToolCallsPerTurn: 3,
+      dailyTokenBudget: 1000,
+    });
+  });
+
+  it("agents.landing activo sin límites en la instancia ni en el pack falla", () => {
+    const instance = withValue(conforming, "agents.landing", { enabled: true, maxTurns: 5 });
+    const result = resolveInstance(instance, packs);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues.map((issue) => issue.path)).toEqual([
+        "agents.landing.maxToolCallsPerTurn",
+        "agents.landing.dailyTokenBudget",
+      ]);
+    }
+  });
+
+  it("features.landingChat está apagado por defecto", () => {
+    expect(resolved().features.landingChat).toBe(false);
+  });
+
   it("reduce el pack de destino a la entrada del mercado de la instancia", () => {
     const config = resolved();
     expect(Object.keys(config.destinationPack.markets)).toEqual(["YY"]);
@@ -298,7 +355,10 @@ describe("buildConfigDocs", () => {
       timezone: market.timezone,
     });
     expect(docs.agents).toEqual(config.agents);
-    expect(docs.flags).toEqual({ mcpCatalog: config.features.mcpCatalog });
+    expect(docs.flags).toEqual({
+      mcpCatalog: config.features.mcpCatalog,
+      landingChat: config.features.landingChat,
+    });
     expect(ConfigSla.safeParse(docs.sla).success).toBe(true);
     expect(ConfigAgents.safeParse(docs.agents).success).toBe(true);
     expect(ConfigFlags.safeParse(docs.flags).success).toBe(true);

@@ -282,6 +282,14 @@ describe("validateInstanceRules", () => {
       ]);
     });
 
+    it("también con el asistente de la landing", () => {
+      let instance = withValue(conforming, "agents.qualification.enabled", false);
+      instance = withValue(instance, "agents.landing", { enabled: true });
+      expect(rules(instance, { market: withoutDisclosure, destination })).toEqual([
+        "ai-disclosure agents.landing.enabled",
+      ]);
+    });
+
     it("no aplica sin agentes activos", () => {
       const instance = withValue(conforming, "agents.qualification.enabled", false);
       expect(rules(instance, { market: withoutDisclosure, destination })).toEqual([]);

@@ -114,6 +114,14 @@ export function resolveInstance(
       phoneDefaultRegion: instance.market.phoneDefaultRegion ?? market.phoneDefaultRegion,
       businessHours: instance.market.businessHours ?? market.businessHours,
     },
+    agents: {
+      ...instance.agents,
+      landing: {
+        enabled: false,
+        ...market.agentDefaults?.landing,
+        ...instance.agents.landing,
+      },
+    },
     marketPack: replaceBrand(market, brandName(instance)),
     destinationPack: reduceDestination(destination, country),
     ...(options.instancePrompts !== undefined && Object.keys(options.instancePrompts).length > 0

@@ -23,6 +23,7 @@ export const BASE_RESOLVED_INSTANCE: ResolvedInstanceConfig = {
     persona: { name: "" },
     proposal: { enabled: false },
     qualification: { enabled: true, mode: "assisted" },
+    landing: { enabled: false },
   },
   brand: {
     displayName: "Marca de ejemplo",
@@ -71,7 +72,7 @@ export const BASE_RESOLVED_INSTANCE: ResolvedInstanceConfig = {
     seasons: [],
     timezone: "America/Guayaquil", // hardcoding-ok: valor de prueba, no leído por apps/landings
   },
-  features: { mcpCatalog: false },
+  features: { mcpCatalog: false, landingChat: false },
   id: "ec-es",
   infra: {
     bigqueryLocation: "EU",

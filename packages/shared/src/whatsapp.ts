@@ -45,8 +45,19 @@ export const LeadMessageAuthor = z.enum([
   "agent_draft",
   "agent_approved",
   "human",
+  /** Asistente de la landing (spec 008): solo en `channel: web`. No cuenta para `sla.firstResponseAt`. */
+  "agent_web",
 ]);
 export type LeadMessageAuthor = z.infer<typeof LeadMessageAuthor>;
+
+/** Canal del mensaje. Sin valor equivale a `whatsapp` (documentos anteriores a la spec 008). */
+export const LeadMessageChannel = z.enum(["whatsapp", "web"]);
+export type LeadMessageChannel = z.infer<typeof LeadMessageChannel>;
+
+/** `messageId` de un mensaje del chat de la landing: `web_<sessionId>_<n>`. */
+export function webChatMessageId(sessionId: string, index: number): string {
+  return `web_${sessionId}_${index}`;
+}
 
 /** Tipo de un mensaje: los de `WhatsappMessageType` más `template` (plantilla saliente). */
 export const LeadMessageType = z.enum([...WhatsappMessageType.options, "template"] as const);
@@ -66,8 +77,10 @@ export const LEAD_MESSAGE_TEXT_TYPES: readonly LeadMessageType[] = [
  */
 export const LeadMessage = z
   .object({
-    /** `wamid` original (el ID del documento pasa por `whatsappDocId`). */
+    /** `wamid` original (el ID del documento pasa por `whatsappDocId`), o `web_<sessionId>_<n>` en web. */
     messageId: z.string().min(1),
+    /** Sin valor: `whatsapp`. */
+    channel: LeadMessageChannel.optional(),
     direction: LeadMessageDirection,
     author: LeadMessageAuthor,
     type: LeadMessageType,
@@ -92,6 +105,39 @@ export const LeadMessage = z
         code: "custom",
         path: ["text"],
         message: "text solo en text, button o interactive",
+      });
+    }
+    if (message.channel === "web") {
+      if (message.type !== "text") {
+        ctx.addIssue({ code: "custom", path: ["type"], message: "en web solo hay mensajes text" });
+      }
+      if (message.author !== "traveler" && message.author !== "agent_web") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["author"],
+          message: "en web el autor es traveler o agent_web",
+        });
+      }
+      if (!message.messageId.startsWith("web_")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["messageId"],
+          message: "en web el messageId empieza por web_",
+        });
+      }
+      for (const key of ["status", "statusAt"] as const) {
+        if (message[key] !== undefined) {
+          ctx.addIssue({ code: "custom", path: [key], message: `${key} no aplica en web` });
+        }
+      }
+    } else if (message.author === "agent_web") {
+      ctx.addIssue({ code: "custom", path: ["author"], message: "agent_web solo en channel web" });
+    }
+    if (message.author === "agent_web" && message.direction !== "out") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["direction"],
+        message: "agent_web solo en mensajes out",
       });
     }
     if ((message.type === "template") !== (message.templateName !== undefined)) {

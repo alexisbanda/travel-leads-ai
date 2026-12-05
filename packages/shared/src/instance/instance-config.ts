@@ -19,6 +19,7 @@ import {
   Slug,
   TimeZone,
 } from "./primitives.js";
+import { LandingAgentConfig } from "./market-pack.js";
 
 /** Ciclo de vida de una instancia. */
 export const InstanceStatus = z.enum(["draft", "pilot", "active", "paused"]);
@@ -341,9 +342,25 @@ export const InstanceConfigObject = z
           .strict(),
         proposal: z.object({ enabled: z.boolean() }).strict(),
         persona: z.object({ name: z.string() }).strict(),
+        /**
+         * Asistente de la landing (spec 008). Los límites que se omitan salen de
+         * `agentDefaults.landing` del pack de mercado. El interruptor en caliente
+         * es `features.landingChat` (`config/flags`).
+         */
+        landing: LandingAgentConfig.partial({
+          maxTurns: true,
+          maxToolCallsPerTurn: true,
+          dailyTokenBudget: true,
+        }).optional(),
       })
       .strict(),
-    features: z.object({ mcpCatalog: z.boolean() }).strict(),
+    features: z
+      .object({
+        mcpCatalog: z.boolean(),
+        /** Interruptor del chat de la landing: apagado, la landing muestra solo el formulario. */
+        landingChat: z.boolean().default(false),
+      })
+      .strict(),
   })
   .strict();
 

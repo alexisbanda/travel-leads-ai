@@ -291,6 +291,23 @@ export const MarketPiiFilter = z
   });
 export type MarketPiiFilter = z.infer<typeof MarketPiiFilter>;
 
+/** Límites del asistente de la landing (spec 008). */
+export const LandingAgentLimits = z
+  .object({
+    /** Mensajes del viajero por sesión. */
+    maxTurns: z.number().int().min(1).max(20),
+    /** Llamadas a herramientas del agente dentro de un turno. */
+    maxToolCallsPerTurn: z.number().int().min(0).max(10),
+    /** Tokens (entrada y salida) por día e instancia; agotado, la landing muestra solo el formulario. */
+    dailyTokenBudget: z.number().int().positive(),
+  })
+  .strict();
+export type LandingAgentLimits = z.infer<typeof LandingAgentLimits>;
+
+/** `agents.landing` de la instancia: activación y límites. */
+export const LandingAgentConfig = LandingAgentLimits.extend({ enabled: z.boolean() }).strict();
+export type LandingAgentConfig = z.infer<typeof LandingAgentConfig>;
+
 /**
  * Claves del pack de mercado que se pueden declarar como bloqueadas: la
  * instancia no puede sobrescribirlas al resolver la configuración.
@@ -370,6 +387,12 @@ export const MarketPack = z
      * toma de `agentTone`, `priceDisclaimer` y `aiDisclosure`.
      */
     prompts: AgentPromptLayers.optional(),
+    /**
+     * Valores por defecto de los agentes del mercado. Opcional; una instancia
+     * que activa el asistente de la landing necesita sus límites, aquí o en
+     * `agents.landing`.
+     */
+    agentDefaults: z.object({ landing: LandingAgentLimits.optional() }).strict().optional(),
     /** Claves que la instancia no puede sobrescribir. */
     locked: z.array(MarketPackLockableKey),
   })

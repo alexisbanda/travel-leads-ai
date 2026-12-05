@@ -116,6 +116,9 @@ agents:
     enabled: false
   persona:
     name: ""                    # TODO
+  landing:                      # asistente de la landing (spec 008); límites del pack es
+    enabled: true
 
 features:
   mcpCatalog: false
+  landingChat: false            # se enciende cuando pasen las evals críticas (ADR 0011)

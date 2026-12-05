@@ -234,6 +234,12 @@ export const es: MarketPack = MarketPack.parse({
       ],
     },
   },
+  // Límites por defecto del asistente de la landing (spec 008). La instancia
+  // puede ajustarlos en agents.landing. dailyTokenBudget: tokens de entrada y
+  // salida por día e instancia.
+  agentDefaults: {
+    landing: { maxTurns: 12, maxToolCallsPerTurn: 4, dailyTokenBudget: 3_000_000 },
+  },
   // Capa de mercado de los prompts: prompts/<agente>.v<N>.md (doc 06).
   prompts: readPromptLayersDir(fileURLToPath(new URL("./prompts", import.meta.url))),
   locked: [

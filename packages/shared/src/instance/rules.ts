@@ -59,6 +59,7 @@ function enabledAgentPaths(instance: InstanceConfig): string[] {
   const paths: string[] = [];
   if (instance.agents.qualification.enabled) paths.push("agents.qualification.enabled");
   if (instance.agents.proposal.enabled) paths.push("agents.proposal.enabled");
+  if (instance.agents.landing?.enabled === true) paths.push("agents.landing.enabled");
   return paths;
 }
 

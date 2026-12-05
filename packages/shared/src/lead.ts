@@ -72,6 +72,46 @@ export const Pax = z.object({
 });
 export type Pax = z.infer<typeof Pax>;
 
+/** Cómo dejó el viajero sus datos en la landing (spec 008): formulario suelto o desde el chat. */
+export const LeadCapture = z.enum(["form", "chat"]);
+export type LeadCapture = z.infer<typeof LeadCapture>;
+
+/** Quién habla en el chat de la landing. */
+export const ChatRole = z.enum(["traveler", "assistant"]);
+export type ChatRole = z.infer<typeof ChatRole>;
+
+/** Máximo de caracteres de un mensaje del chat de la landing. */
+export const LANDING_CHAT_TEXT_MAX = 1000;
+/** Máximo absoluto de mensajes de una sesión de chat (viajero y asistente). */
+export const LANDING_CHAT_MAX_MESSAGES = 40;
+
+/** Identificador aleatorio de la sesión de chat, generado por el navegador. No identifica a la persona. */
+export const ChatSessionId = z.string().uuid();
+export type ChatSessionId = z.infer<typeof ChatSessionId>;
+
+/**
+ * Conversación del chat que acompaña a un lead creado desde el chat (spec 008).
+ * El servidor la pasa por el filtro de PII antes de guardarla en `messages/`.
+ */
+export const LandingLeadChat = z
+  .object({
+    sessionId: ChatSessionId,
+    transcript: z
+      .array(
+        z
+          .object({
+            role: ChatRole,
+            text: z.string().min(1).max(LANDING_CHAT_TEXT_MAX),
+            at: z.coerce.date(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(LANDING_CHAT_MAX_MESSAGES),
+  })
+  .strict();
+export type LandingLeadChat = z.infer<typeof LandingLeadChat>;
+
 /** Datos de contacto normalizados. Debe haber teléfono o email (base del `dedupeKey`). */
 export const Contact = z
   .object({
@@ -147,6 +187,8 @@ export const Lead = z.object({
   leadId: Ulid,
   dedupeKey: Sha256Hex,
   source: LeadSource,
+  /** Solo en `source: landing`: `chat` si el lead salió del chat (spec 008). Sin valor equivale a `form`. */
+  capture: LeadCapture.optional(),
   status: LeadStatus,
   contact: Contact,
   segment: LeadSegment.optional(),
@@ -344,5 +386,7 @@ export const LandingLeadInput = z.object({
     textVersion: z.string(),
   }),
   website: z.string().max(0).optional(), // honeypot: debe venir vacío
+  /** Conversación del chat de la landing, si el lead sale de ahí (spec 008). */
+  chat: LandingLeadChat.optional(),
 });
 export type LandingLeadInput = z.infer<typeof LandingLeadInput>;

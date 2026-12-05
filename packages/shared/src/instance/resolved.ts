@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { DestinationPack } from "./destination-pack.js";
 import { InstanceConfigObject, refineInstanceConfig } from "./instance-config.js";
-import { MarketPack } from "./market-pack.js";
+import { LandingAgentConfig, MarketPack } from "./market-pack.js";
 import { AgentPromptLayers } from "./prompts.js";
 import {
   BigQueryLocation,
@@ -33,6 +33,16 @@ export const ResolvedInstanceConfig = InstanceConfigObject.extend({
     })
     .strict(),
   infra: shape.infra.extend({ region: GcpRegion, bigqueryLocation: BigQueryLocation }).strict(),
+  /** `agents.landing` siempre presente; con `enabled`, los tres límites son obligatorios. */
+  agents: shape.agents
+    .extend({
+      landing: LandingAgentConfig.partial({
+        maxTurns: true,
+        maxToolCallsPerTurn: true,
+        dailyTokenBudget: true,
+      }),
+    })
+    .strict(),
   /** Pack de mercado con el marcador `{brand}` ya sustituido. */
   marketPack: MarketPack,
   /** Pack de destino con `markets` reducido a la entrada del mercado de la instancia. */
@@ -43,6 +53,18 @@ export const ResolvedInstanceConfig = InstanceConfigObject.extend({
   .strict()
   .superRefine((config, ctx) => {
     refineInstanceConfig(config, ctx);
+    const landing = config.agents.landing;
+    if (landing.enabled) {
+      for (const key of ["maxTurns", "maxToolCallsPerTurn", "dailyTokenBudget"] as const) {
+        if (landing[key] === undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["agents", "landing", key],
+            message: `el asistente de la landing está activo y falta ${key}: defínelo en agents.landing o en agentDefaults.landing del pack de mercado`,
+          });
+        }
+      }
+    }
     if (config.marketPack.country !== config.market.country) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
