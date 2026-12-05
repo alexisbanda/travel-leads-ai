@@ -1,5 +1,7 @@
 # 05 · Catálogo y servidor MCP
 
+> **En revisión:** el [ADR 0012](adr/0012-catalogo-en-git-y-modulo-compartido.md) y la [spec 009](specs/009-biblioteca-catalogo.md) proponen que la fuente del catálogo esté en git (`instances/<id>/catalog/`), con copia en Firestore, y que las tools vivan en `packages/catalog`. También cambian algunos campos del modelo de abajo. Este documento se actualizará cuando se aprueben.
+
 ## Por qué
 
 El inventario de una agencia receptiva suele vivir en PDFs, hojas de cálculo y WhatsApp. Ningún agente puede usarlo así. Convertirlo en datos estructurados es la base de todo:
@@ -14,23 +16,23 @@ El inventario de una agencia receptiva suele vivir en PDFs, hojas de cálculo y 
 
 ### `catalog_tours/{tourId}`
 
-| Campo | Notas |
-| --- | --- |
-| `tourId` | slug estable, p. ej. `galapagos-8d-crucero` en `ec-es` |
-| `title`, `summary` | Objeto por idioma (`{ "es-ES": "..." }`); se publica en el `locale` del mercado de cada instancia |
-| `regions` | Valores de la taxonomía del pack de destino (en `ec`: `galapagos` · `amazonia` · `andes` · `costa`) |
-| `type` | `cruise` · `lodge` · `circuit` · `custom` |
-| `durationDays` | |
-| `difficulty` | `low` · `medium` · `high` |
-| `itinerary[]` | `{ day, title, description, overnight }` |
-| `includes[]`, `excludes[]` | |
-| `bestMonths[]` | 1–12 |
-| `priceGuidance` | `{ fromEurPerPerson, basis, validUntil, confirmedByAgency: false }` |
-| `requirements[]` | Referencias a requisitos del pack de destino para el mercado de la instancia (pasaporte, tasas de zonas protegidas, vacunas recomendadas) |
-| `media[]` | Solo material real de la agencia, con créditos |
-| `status` | `draft` · `published` · `archived` |
-| `sourceDoc` | Referencia al PDF original de la agencia |
-| `updatedAt`, `reviewedBy` | |
+| Campo                      | Notas                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tourId`                   | slug estable, p. ej. `galapagos-8d-crucero` en `ec-es`                                                                                    |
+| `title`, `summary`         | Objeto por idioma (`{ "es-ES": "..." }`); se publica en el `locale` del mercado de cada instancia                                         |
+| `regions`                  | Valores de la taxonomía del pack de destino (en `ec`: `galapagos` · `amazonia` · `andes` · `costa`)                                       |
+| `type`                     | `cruise` · `lodge` · `circuit` · `custom`                                                                                                 |
+| `durationDays`             |                                                                                                                                           |
+| `difficulty`               | `low` · `medium` · `high`                                                                                                                 |
+| `itinerary[]`              | `{ day, title, description, overnight }`                                                                                                  |
+| `includes[]`, `excludes[]` |                                                                                                                                           |
+| `bestMonths[]`             | 1–12                                                                                                                                      |
+| `priceGuidance`            | `{ fromEurPerPerson, basis, validUntil, confirmedByAgency: false }`                                                                       |
+| `requirements[]`           | Referencias a requisitos del pack de destino para el mercado de la instancia (pasaporte, tasas de zonas protegidas, vacunas recomendadas) |
+| `media[]`                  | Solo material real de la agencia, con créditos                                                                                            |
+| `status`                   | `draft` · `published` · `archived`                                                                                                        |
+| `sourceDoc`                | Referencia al PDF original de la agencia                                                                                                  |
+| `updatedAt`, `reviewedBy`  |                                                                                                                                           |
 
 ### `catalog_tours/{tourId}/departures/{departureId}`
 

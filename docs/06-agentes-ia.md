@@ -84,9 +84,11 @@ Extrae programas en PDF a JSON validado (doc 05). Ejecución manual, salida siem
 
 Antes de cualquier llamada a un LLM:
 
-- Sustituir teléfonos, emails, números de documento e IBAN por marcadores (`[TELEFONO]`, `[EMAIL]`...).
+- Sustituir teléfonos, emails, números de documento, IBAN y tarjetas por marcadores (`[TELEFONO]`, `[EMAIL]`, `[DOCUMENTO]`, `[IBAN]`, `[TARJETA]`).
 - El LLM trabaja con `leadId`, nunca con nombre y teléfono juntos si no hace falta.
 - No enviar datos de salud ni de menores; si aparecen, derivar a humano.
+
+Implementación: `createPiiFilter` en `functions/src/domain/pii-filter.ts`, lógica pura. Lo genérico (correos, IBAN, tarjetas con Luhn, teléfonos con `libphonenumber-js` y la región `phoneDefaultRegion` del mercado, más una red de seguridad para secuencias largas de dígitos) está en el motor. Lo que depende del país o del idioma sale de `marketPack.piiFilter` (doc 11): los formatos de documentos de identidad y las frases de salud y de menores. Si el texto toca uno de esos temas, el filtro devuelve `handoff` con `sensitive_topic` y el llamador no envía el mensaje al LLM. Es una red de seguridad: el agente también deriva por sí mismo.
 
 ## Evals
 
