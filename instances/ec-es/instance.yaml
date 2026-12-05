@@ -37,7 +37,7 @@ brand:
 
 infra:
   firebaseProjects:
-    dev: tla-ec-es-dev          # TODO: confirmar IDs disponibles
+    dev: tla-ec-es-dev          # confirmado (2026-12-05)
     prod: tla-ec-es-prod
   region: europe-southwest1
   bigqueryLocation: EU
@@ -115,7 +115,7 @@ agents:
   proposal:
     enabled: false
   persona:
-    name: ""                    # TODO
+    name: "Ana"                 # TODO: provisional para probar en dev; el definitivo lo decide marca
   landing:                      # asistente de la landing (spec 008); límites del pack es
     enabled: true
 
