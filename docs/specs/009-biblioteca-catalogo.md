@@ -1,6 +1,6 @@
 # Spec 009 · Biblioteca del catálogo: del brief del socio a las tools y el MCP
 
-- **Issue:** por crear (hijos de la épica #22)
+- **Issue:** #95 (fase 1), #96 (fase 2) y #97 (fase 3), hijos de la épica #22
 - **Estado:** Borrador
 - **Autor:** equipo del motor
 - **Área:** data | agents | mcp | landings

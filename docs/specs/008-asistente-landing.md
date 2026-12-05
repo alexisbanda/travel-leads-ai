@@ -1,6 +1,6 @@
 # Spec 008 · Asistente de la landing (chat → lead)
 
-- **Issue:** por crear (épica del asistente de la landing)
+- **Issue:** #94
 - **Estado:** Borrador
 - **Autor:** equipo del motor
 - **Área:** landings | functions | agents
