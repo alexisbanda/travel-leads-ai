@@ -1,6 +1,6 @@
 # ADR 0010 · Acceso a los LLM en producción: Claude en Vertex AI con endpoint de la UE
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (2026-12-05)
 - **Fecha:** 2026-12-03
 - **Decisores:** equipo del motor y responsable de la instancia
 - **Issue:** #51

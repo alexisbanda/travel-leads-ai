@@ -1,6 +1,6 @@
 # ADR 0011 · Asistente de la landing en modo autónomo acotado
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (2026-12-05)
 - **Fecha:** 2026-12-03 (revisada el 2026-12-05: alcance ampliado al catálogo publicado)
 - **Decisores:** equipo del motor y responsable de la instancia
 

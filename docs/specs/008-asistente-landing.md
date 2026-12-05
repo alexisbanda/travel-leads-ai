@@ -1,7 +1,7 @@
 # Spec 008 · Asistente de la landing (chat → lead)
 
 - **Issue:** #94
-- **Estado:** Borrador
+- **Estado:** Aprobada (2026-12-05)
 - **Autor:** equipo del motor
 - **Área:** landings | functions | agents
 
