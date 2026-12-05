@@ -1,4 +1,5 @@
 export * from "./primitives.js";
+export * from "./prompts.js";
 export * from "./market-pack.js";
 export * from "./destination-pack.js";
 export * from "./instance-config.js";

@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:emulator": "firebase emulators:exec --only firestore --project demo-tla-ingest \"vitest run --no-file-parallelism emulator.test\"",
     "prebuild": "pnpm --filter @tla/shared build",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-agent-prompts.mjs"
   },
   "dependencies": {
     "@tla/shared": "workspace:*",

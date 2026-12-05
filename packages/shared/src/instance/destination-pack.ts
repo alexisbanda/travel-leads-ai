@@ -9,6 +9,7 @@ import {
   Slug,
   TimeZone,
 } from "./primitives.js";
+import { AgentPromptLayers } from "./prompts.js";
 
 /** Región turística del destino; los tours se clasifican por su `id`. */
 export const DestinationRegion = z
@@ -83,6 +84,12 @@ export const DestinationPack = z
       .refine((markets) => Object.keys(markets).length > 0, {
         message: "indica al menos un mercado emisor",
       }),
+    /**
+     * Capa de destino de los prompts de los agentes (`prompts/<agente>.v<N>.md`
+     * del pack): política de seguridad del destino y cómo citar las fuentes
+     * oficiales. Opcional.
+     */
+    prompts: AgentPromptLayers.optional(),
   })
   .strict()
   .superRefine((pack, ctx) => {

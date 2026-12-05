@@ -193,6 +193,22 @@ describe("resolveInstance", () => {
     );
   });
 
+  it("añade la capa de instancia de los prompts, con {brand} sustituido", () => {
+    const result = resolveInstance(conforming, packs, {
+      instancePrompts: { landing: { version: "v2", text: "Política de {brand}." } },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    expect(result.config.instancePrompts).toEqual({
+      landing: { version: "v2", text: "Política de Marca de prueba." },
+    });
+  });
+
+  it("omite instancePrompts si la instancia no tiene capas", () => {
+    expect(resolved()).not.toHaveProperty("instancePrompts");
+    const result = resolveInstance(conforming, packs, { instancePrompts: {} });
+    expect(result.ok && "instancePrompts" in result.config).toBe(false);
+  });
+
   it("reduce el pack de destino a la entrada del mercado de la instancia", () => {
     const config = resolved();
     expect(Object.keys(config.destinationPack.markets)).toEqual(["YY"]);

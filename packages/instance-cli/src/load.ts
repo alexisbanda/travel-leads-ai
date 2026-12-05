@@ -3,13 +3,16 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDestinationPack } from "@tla/destinations";
 import { getMarketPack } from "@tla/markets";
-import { InstanceConfig, RETIRED_INSTANCE_KEYS } from "@tla/shared";
-import type { DestinationPack, InstancePacks, MarketPack } from "@tla/shared";
+import { InstanceConfig, readPromptLayersDir, RETIRED_INSTANCE_KEYS } from "@tla/shared";
+import type { AgentPromptLayers, DestinationPack, InstancePacks, MarketPack } from "@tla/shared";
 import { parse } from "yaml";
 import type { ZodIssue } from "zod";
 
 /** Archivo de configuración de cada instancia. */
 export const INSTANCE_FILE = "instance.yaml";
+
+/** Carpeta opcional con la capa de instancia de los prompts (`<agente>.v<N>.md`). */
+export const PROMPTS_DIR = "prompts";
 
 /** Carpeta `instances/` del repositorio. */
 export const DEFAULT_INSTANCES_DIR = fileURLToPath(new URL("../../../instances", import.meta.url));
@@ -53,7 +56,7 @@ export interface LoadProblem {
 }
 
 export type LoadResult =
-  | { ok: true; name: string; dir: string; config: InstanceConfig }
+  | { ok: true; name: string; dir: string; config: InstanceConfig; prompts: AgentPromptLayers }
   | { ok: false; name: string; dir: string; problems: LoadProblem[] };
 
 function errorMessage(error: unknown): string {
@@ -107,7 +110,14 @@ export function loadInstance(dir: string): LoadResult {
 
   const result = InstanceConfig.safeParse(raw);
   if (!result.success) return fail(result.error.issues.flatMap(schemaProblems));
-  return { ok: true, name, dir, config: result.data };
+
+  let prompts: AgentPromptLayers;
+  try {
+    prompts = readPromptLayersDir(join(dir, PROMPTS_DIR));
+  } catch (error) {
+    return fail([{ kind: "read", path: PROMPTS_DIR, message: errorMessage(error) }]);
+  }
+  return { ok: true, name, dir, config: result.data, prompts };
 }
 
 /** Packs de mercado y destino que referencia la instancia. */

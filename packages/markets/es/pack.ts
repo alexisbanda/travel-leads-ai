@@ -1,4 +1,5 @@
-import { MarketPack } from "@tla/shared";
+import { fileURLToPath } from "node:url";
+import { MarketPack, readPromptLayersDir } from "@tla/shared";
 
 /**
  * Pack de mercado `es`: viajeros residentes en España (UE, RGPD).
@@ -233,6 +234,8 @@ export const es: MarketPack = MarketPack.parse({
       ],
     },
   },
+  // Capa de mercado de los prompts: prompts/<agente>.v<N>.md (doc 06).
+  prompts: readPromptLayersDir(fileURLToPath(new URL("./prompts", import.meta.url))),
   locked: [
     "legalRegime",
     "dataRegions",

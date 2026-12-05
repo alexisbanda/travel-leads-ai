@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getMarketPack } from "@tla/markets";
@@ -90,6 +98,32 @@ describe("instance:build", () => {
     const out = join(tempDir(), "instance.json");
     expect(run(["ec-es", "--out", out], instancesDir).code).toBe(0);
     expect(ResolvedInstanceConfig.parse(readJson(out)).market.businessHours.end).toBe("19:30");
+  });
+
+  it("incluye la capa de mercado y la capa de instancia de los prompts", () => {
+    const instancesDir = instancesWith({});
+    const promptsDir = join(instancesDir, "ec-es", "prompts");
+    mkdirSync(promptsDir, { recursive: true });
+    writeFileSync(join(promptsDir, "landing.v1.md"), "Capa de instancia de prueba.\n");
+    writeFileSync(join(promptsDir, "landing.v2.md"), "Capa v2 de {brand}.\n");
+    const out = join(tempDir(), "instance.json");
+    expect(run(["ec-es", "--out", out], instancesDir).code).toBe(0);
+    const config = ResolvedInstanceConfig.parse(readJson(out));
+    expect(config.marketPack.prompts?.landing?.version).toMatch(/^v[1-9]\d*$/);
+    expect(config.instancePrompts?.landing?.version).toBe("v2");
+    expect(config.instancePrompts?.landing?.text).not.toContain(BRAND_PLACEHOLDER);
+  });
+
+  it("falla sin escribir si una capa de instancia está vacía", () => {
+    const instancesDir = instancesWith({});
+    const promptsDir = join(instancesDir, "ec-es", "prompts");
+    mkdirSync(promptsDir, { recursive: true });
+    writeFileSync(join(promptsDir, "landing.v1.md"), "\n");
+    const out = join(tempDir(), "instance.json");
+    const { code, stderr } = run(["ec-es", "--out", out], instancesDir);
+    expect(code).toBe(1);
+    expect(stderr.join("\n")).toContain("prompts");
+    expect(existsSync(out)).toBe(false);
   });
 
   it("falla sin escribir si la instancia incumple una regla", () => {

@@ -1,4 +1,5 @@
 import type { DestinationPack } from "./destination-pack.js";
+import type { AgentPromptLayers } from "./prompts.js";
 import type { InstanceConfig } from "./instance-config.js";
 import type { MarketPack } from "./market-pack.js";
 import { ResolvedInstanceConfig } from "./resolved.js";
@@ -76,7 +77,16 @@ function reduceDestination(destination: DestinationPack, country: string): Desti
  * instancia omite (la instancia gana), sustituye `{brand}` en los textos del
  * pack de mercado y valida la salida con `ResolvedInstanceConfig`.
  */
-export function resolveInstance(instance: InstanceConfig, packs: InstancePacks): ResolveResult {
+export interface ResolveOptions {
+  /** Capa de instancia de los prompts (`instances/<id>/prompts/`). */
+  instancePrompts?: AgentPromptLayers;
+}
+
+export function resolveInstance(
+  instance: InstanceConfig,
+  packs: InstancePacks,
+  options: ResolveOptions = {},
+): ResolveResult {
   const issues: ResolveIssue[] = validateInstanceRules(instance, packs);
   const { market, destination } = packs;
   if (issues.length > 0 || market === undefined || destination === undefined) {
@@ -106,6 +116,9 @@ export function resolveInstance(instance: InstanceConfig, packs: InstancePacks):
     },
     marketPack: replaceBrand(market, brandName(instance)),
     destinationPack: reduceDestination(destination, country),
+    ...(options.instancePrompts !== undefined && Object.keys(options.instancePrompts).length > 0
+      ? { instancePrompts: replaceBrand(options.instancePrompts, brandName(instance)) }
+      : {}),
   };
 
   const result = ResolvedInstanceConfig.safeParse(candidate);

@@ -14,8 +14,8 @@ SCAN_DIRS=(apps functions packages/shared)
 # excluiría cualquier carpeta `lib` (apps/landings/lib es código fuente).
 BUILD_OUTPUTS=("$ROOT/functions/lib/")
 
-# Solo código; la documentación puede usar ejemplos.
-INCLUDES=(--include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.json')
+# Solo código y prompts base del motor; la documentación puede usar ejemplos.
+INCLUDES=(--include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.json' --include='prompt.v*.md')
 EXCLUDES=(--exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist --exclude-dir=generated --exclude=package.json --exclude='tsconfig*.json')
 
 existing=()

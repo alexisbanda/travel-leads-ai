@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DestinationPack } from "./destination-pack.js";
 import { InstanceConfigObject, refineInstanceConfig } from "./instance-config.js";
 import { MarketPack } from "./market-pack.js";
+import { AgentPromptLayers } from "./prompts.js";
 import {
   BigQueryLocation,
   BusinessHours,
@@ -36,6 +37,8 @@ export const ResolvedInstanceConfig = InstanceConfigObject.extend({
   marketPack: MarketPack,
   /** Pack de destino con `markets` reducido a la entrada del mercado de la instancia. */
   destinationPack: DestinationPack,
+  /** Capa de instancia de los prompts (`instances/<id>/prompts/<agente>.v<N>.md`), si la hay. */
+  instancePrompts: AgentPromptLayers.optional(),
 })
   .strict()
   .superRefine((config, ctx) => {

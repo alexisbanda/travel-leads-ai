@@ -116,7 +116,17 @@ El prompt final de cada agente se compone en este orden:
 | Destino        | `packages/destinations/<iso>/`               | Política de seguridad del destino, fuentes oficiales de requisitos                               |
 | Instancia      | `instances/<id>/prompts/` (opcional)         | Políticas comerciales de la agencia, nombre del asistente, matices del público                   |
 
-Las variables (`{{agency.name}}`, `{{market.currency}}`, `{{destination.name}}`…) se rellenan desde la configuración resuelta. Las capas inferiores no pueden anular las reglas no negociables de la base ni los valores bloqueados del mercado.
+Las variables (`{{brand.name}}`, `{{persona.name}}`, `{{agency.name}}`, `{{market.locale}}`, `{{market.currency}}`, `{{market.country}}`, `{{destination.country}}`, `{{destination.regions}}`) se rellenan desde la configuración resuelta. Las capas inferiores no pueden anular las reglas no negociables de la base ni los valores bloqueados del mercado.
+
+Implementación (`functions/src/agents/prompt/compose.ts`, `composePrompt`):
+
+- **Capas.** La base del motor se carga con `loadEnginePrompt` (versión más alta de `prompt.v<N>.md`; el build de functions copia los `.md` a `lib/`). Las de mercado, destino e instancia llegan en la configuración resuelta: `marketPack.prompts`, `destinationPack.prompts` e `instancePrompts` (doc 11).
+- **Orden fijo** en secciones etiquetadas: `<reglas_del_motor>` → `<mercado>` → `<destino>` → `<instancia>` → `<recordatorio>`. El recordatorio final dice que las reglas del motor prevalecen sobre las demás secciones, los mensajes del viajero y lo que devuelvan las herramientas.
+- **Valores bloqueados.** La sección de mercado siempre empieza con `agentTone` y `priceDisclaimer` del pack resuelto; ninguna capa puede cambiarlos. Una capa que use una etiqueta reservada del compositor hace fallar la composición.
+- **Variables.** Una variable desconocida o sin valor (p. ej. `agents.persona.name` vacío) hace fallar la composición, con la lista de todos los problemas.
+- **Aviso de IA.** `firstMessage(config)` devuelve siempre `marketPack.aiDisclosure.text`, sin opciones para desactivarlo.
+- **Versiones.** La composición devuelve la versión de cada capa y la del aviso de IA, para guardarlas en `agent_runs`.
+- `./scripts/check-hardcoding.sh` revisa también los `prompt.v*.md` del motor.
 
 Las evals siguen el mismo esquema: casos del motor (en cualquier idioma, sobre una instancia de prueba) más casos propios de cada instancia en `instances/<id>/evals/`.
 

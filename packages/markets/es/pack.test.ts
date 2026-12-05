@@ -256,4 +256,9 @@ describe("registro de packs de mercado", () => {
       },
     );
   });
+
+  it("carga la capa de mercado del asistente de la landing desde prompts/", () => {
+    expect(es.prompts?.landing?.version).toMatch(/^v[1-9]\d*$/);
+    expect(es.prompts?.landing?.text).toContain("## Mercado");
+  });
 });

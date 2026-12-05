@@ -61,7 +61,9 @@ export function resolveInstanceById(
       ],
     };
   }
-  const result = resolveInstance(loaded.config, resolvePacks(loaded.config, registry));
+  const result = resolveInstance(loaded.config, resolvePacks(loaded.config, registry), {
+    instancePrompts: loaded.prompts,
+  });
   return result.ok ? { ok: true, config: result.config } : { ok: false, issues: result.issues };
 }
 

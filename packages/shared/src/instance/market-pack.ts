@@ -12,6 +12,7 @@ import {
   TextVersion,
   TimeZone,
 } from "./primitives.js";
+import { AgentPromptLayers } from "./prompts.js";
 
 /**
  * Régimen de protección de datos del mercado. Enumeración genérica de
@@ -362,6 +363,13 @@ export const MarketPack = z
      * define. No es una clave bloqueable.
      */
     piiFilter: MarketPiiFilter.optional(),
+    /**
+     * Capa de mercado de los prompts de los agentes (`prompts/<agente>.v<N>.md`
+     * del pack): idioma y variante, registro y temas sensibles del mercado. El
+     * tono, el aviso de precios y el aviso de IA no van aquí: el compositor los
+     * toma de `agentTone`, `priceDisclaimer` y `aiDisclosure`.
+     */
+    prompts: AgentPromptLayers.optional(),
     /** Claves que la instancia no puede sobrescribir. */
     locked: z.array(MarketPackLockableKey),
   })
