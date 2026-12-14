@@ -56,7 +56,7 @@ channels:
       verifyTokenSecret: secret:WHATSAPP_VERIFY_TOKEN
     templates:                  # opcional; sin welcome no se activa whatsapp.welcome
       welcome:                  # texto en content/whatsapp-templates.md; se registra en WhatsApp Manager
-        name: bienvenida_lead
+        name: confirmacion_solicitud
         language: es            # código de idioma de la plantilla en Meta
         fallbackName: viajero   # parámetro {{1}} si el lead no trae nombre
   email:

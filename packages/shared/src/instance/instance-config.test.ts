@@ -435,7 +435,7 @@ describe("InstanceConfig: mapa de preguntas del formulario de Meta", () => {
 });
 
 describe("InstanceConfig: channels.whatsapp.templates", () => {
-  const welcome = { name: "bienvenida_lead", language: "es", fallbackName: "viajero" };
+  const welcome = { name: "confirmacion_solicitud", language: "es", fallbackName: "viajero" };
 
   it("ec-es configura templates.welcome y _template no", () => {
     expect(InstanceConfig.parse(ecEs).channels.whatsapp.templates).toEqual({ welcome });
