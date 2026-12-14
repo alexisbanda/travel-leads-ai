@@ -22,6 +22,7 @@
     "libphonenumber-js": "^1.13.17"
   },
   "devDependencies": {
+    "@tla/markets": "workspace:*",
     "yaml": "^2.9.1"
   }
 }

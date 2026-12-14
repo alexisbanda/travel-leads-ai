@@ -178,45 +178,88 @@ export const es: MarketPack = MarketPack.parse({
       "quedan pocas plazas",
     ],
   },
-  // Filtro de PII antes de los LLM (doc 06). Documentos: DNI y NIE (letra de
-  // control sin I, Ñ, O ni U). Frases sensibles en primera persona o sobre
-  // personas concretas, para no derivar preguntas generales del destino
-  // («¿hay mal de altura?»). Es una red de seguridad: el agente también deriva.
+  // Filtro de PII antes de los LLM (doc 06). Documentos: DNI, NIE (letra de
+  // control sin I, Ñ, O ni U, sin espacio antes de la letra para no confundir
+  // fechas compactas como «20270315 a») y pasaporte. Frases de salud: solo las
+  // que describen a una persona concreta, en primera persona o sobre un
+  // acompañante (tengo/tiene, soy/es, estoy/está, necesito/necesita,
+  // llevo/lleva).
+  // Las preguntas generales de accesibilidad, salud o alergias («¿es accesible
+  // para personas con discapacidad?») las responde el asistente; los datos de
+  // salud de una persona concreta («mi madre va en silla de ruedas») no llegan
+  // al LLM y se derivan a una persona. Es una red de seguridad: el agente
+  // también deriva.
   piiFilter: {
     idDocumentPatterns: [
-      { id: "dni", pattern: String.raw`\d{8}[\s-]?[A-HJ-NP-TV-Z]` },
-      { id: "nie", pattern: String.raw`[XYZ][\s-]?\d{7}[\s-]?[A-HJ-NP-TV-Z]` },
+      { id: "dni", pattern: String.raw`\d{8}-?[A-HJ-NP-TV-Z]` },
+      { id: "nie", pattern: String.raw`[XYZ]-?\d{7}-?[A-HJ-NP-TV-Z]` },
+      { id: "pasaporte", pattern: String.raw`[A-Z]{3}\d{6}` },
     ],
     sensitiveTopics: {
       health: [
         "estoy embarazada",
         "está embarazada",
-        "embarazo",
+        "mi embarazo",
+        "meses de embarazo",
         "soy diabético",
         "soy diabética",
+        "es diabético",
+        "es diabética",
         "tengo diabetes",
         "tiene diabetes",
-        "silla de ruedas",
-        "movilidad reducida",
-        "discapacidad",
+        "voy en silla de ruedas",
+        "va en silla de ruedas",
+        "estoy en silla de ruedas",
+        "está en silla de ruedas",
+        "uso silla de ruedas",
+        "usa silla de ruedas",
+        "necesito silla de ruedas",
+        "necesita silla de ruedas",
+        "tengo movilidad reducida",
+        "tiene movilidad reducida",
+        "tengo una discapacidad",
+        "tiene una discapacidad",
+        "tengo discapacidad",
+        "tiene discapacidad",
+        "de discapacidad",
         "mi enfermedad",
         "estoy enfermo",
         "estoy enferma",
+        "está enfermo",
+        "está enferma",
         "tomo medicación",
         "mi medicación",
         "estoy en tratamiento",
-        "quimioterapia",
+        "estoy en quimioterapia",
+        "está en quimioterapia",
         "tengo cáncer",
         "tiene cáncer",
-        "marcapasos",
-        "diálisis",
-        "epilepsia",
+        "llevo marcapasos",
+        "lleva marcapasos",
+        "tengo marcapasos",
+        "tiene marcapasos",
+        "hago diálisis",
+        "hace diálisis",
+        "estoy en diálisis",
+        "está en diálisis",
+        "tengo epilepsia",
+        "tiene epilepsia",
+        "soy epiléptico",
+        "soy epiléptica",
+        "es epiléptico",
+        "es epiléptica",
         "soy alérgico",
         "soy alérgica",
+        "es alérgico",
+        "es alérgica",
         "tengo alergia",
+        "tiene alergia",
         "soy celíaco",
         "soy celíaca",
-        "vih",
+        "es celíaco",
+        "es celíaca",
+        "tengo vih",
+        "tiene vih",
       ],
       minorsAlone: [
         "menor no acompañado",

@@ -5,8 +5,9 @@ import type { MarketPiiFilter } from "@tla/shared";
  * Filtro de datos personales antes de cualquier llamada a un LLM (doc 06,
  * «Filtro de PII»; spec 008).
  *
- * - Enmascara teléfonos, correos, IBAN, tarjetas y documentos de identidad con
- *   marcadores fijos (`[TELEFONO]`, `[EMAIL]`...).
+ * - Enmascara teléfonos, correos, IBAN (con mod-97, o con errata si tienen
+ *   12 dígitos o más), tarjetas (con Luhn) y
+ *   documentos de identidad con marcadores fijos (`[TELEFONO]`, `[EMAIL]`...).
  * - Detecta temas de salud y de menores que viajan sin adultos. Si aparecen,
  *   devuelve `handoff` y el llamador no debe enviar el mensaje al LLM.
  *
@@ -57,8 +58,19 @@ const PHONE_MIN_DIGITS_NATIONAL = 9;
 const PHONE_MAX_DIGITS = 15;
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu;
-/** IBAN: 2 letras de país, 2 dígitos de control y de 11 a 30 caracteres más, con espacios opcionales cada 4. */
-const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/giu;
+/**
+ * Candidato a IBAN: 2 letras de país, 2 dígitos de control y de 11 a 30
+ * caracteres más, con espacios opcionales cada 4. Se confirma con mod-97. Sin
+ * `\b` inicial, para encontrarlo también pegado a la palabra anterior
+ * («cuentaES91…»).
+ */
+const IBAN = /[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/giu;
+/** IBAN compacto (sin espacios): de 15 a 34 caracteres (ISO 13616). */
+const IBAN_COMPACT = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/u;
+const IBAN_MIN_LENGTH = 15;
+/** Dígitos a partir de los cuales un candidato que no pasa mod-97 se trata como IBAN con errata. */
+const IBAN_TYPO_MIN_DIGITS = 12;
+const ALPHANUMERIC = /[\p{L}\p{N}]/u;
 /** Candidato a tarjeta: de 13 a 19 dígitos con espacios o guiones; se confirma con Luhn. */
 const CARD = /(?<![\p{L}\p{N}])(?:\d[ -]?){12,18}\d(?![\p{L}\p{N}])/gu;
 /** Candidato a teléfono: dígitos con separadores habituales, con `+` o `00` opcional. */
@@ -92,6 +104,115 @@ export function passesLuhn(value: string): boolean {
     sum += digit;
   }
   return digits.length > 0 && sum % 10 === 0;
+}
+
+/**
+ * Dígito de control del IBAN (ISO 13616, mod-97): se mueven los 4 primeros
+ * caracteres al final, cada letra pasa a número (A=10 … Z=35) y el resto de
+ * dividir entre 97 debe ser 1. Sin distinguir mayúsculas ni espacios.
+ */
+export function passesIbanCheck(value: string): boolean {
+  const compact = value.replace(/\s/g, "").toUpperCase();
+  if (!IBAN_COMPACT.test(compact)) return false;
+  const rearranged = `${compact.slice(4)}${compact.slice(0, 4)}`;
+  let remainder = 0;
+  for (const char of rearranged) {
+    const code = char.charCodeAt(0);
+    remainder =
+      code >= 65 ? (remainder * 100 + (code - 55)) % 97 : (remainder * 10 + (code - 48)) % 97;
+  }
+  return remainder === 1;
+}
+
+/**
+ * Final del IBAN válido más largo con el que empieza el candidato, buscando
+ * hacia atrás desde `from`; 0 si no hay ninguno. Solo se corta en fin de
+ * palabra, para no partir una palabra en dos.
+ */
+function previousValidIbanEnd(candidate: string, from: number): number {
+  for (let end = from; end > 0; end -= 1) {
+    const last = candidate.charAt(end - 1);
+    const next = candidate.charAt(end);
+    if (!ALPHANUMERIC.test(last) || (next !== "" && ALPHANUMERIC.test(next))) continue;
+    const prefix = candidate.slice(0, end);
+    if (prefix.replace(/\s/g, "").length < IBAN_MIN_LENGTH) return 0;
+    if (passesIbanCheck(prefix)) return end;
+  }
+  return 0;
+}
+
+/**
+ * Longitud del IBAN válido con el que empieza el candidato, o 0. La expresión
+ * puede arrastrar la palabra siguiente («… 1332 gracias»), así que se prueban
+ * prefijos más cortos. Y como mod-97 deja pasar 1 de cada 97 combinaciones,
+ * si un prefijo más corto también es válido y lo que sobra no lleva dígitos
+ * (una palabra), se queda el más corto.
+ */
+function validIbanPrefixLength(candidate: string): number {
+  let end = previousValidIbanEnd(candidate, candidate.length);
+  while (end > 0) {
+    const shorter = previousValidIbanEnd(candidate, end - 1);
+    if (shorter === 0 || /\d/u.test(candidate.slice(shorter, end))) break;
+    end = shorter;
+  }
+  return end;
+}
+
+/**
+ * Longitud del IBAN con errata con el que empieza el candidato, o 0. Un IBAN
+ * que no pasa mod-97 sigue siendo un dato personal si tiene al menos
+ * `IBAN_TYPO_MIN_DIGITS` dígitos. Se enmascara hasta el último grupo con
+ * dígitos (no se come la palabra siguiente) y solo si los grupos son coherentes:
+ * todo junto o separado cada 4 caracteres («Es12 personas …» no lo es).
+ */
+function mistypedIbanLength(candidate: string): number {
+  const groups = candidate.split(" ");
+  let last = groups.length - 1;
+  while (last > 0 && !/\d/u.test(groups[last] ?? "")) last -= 1;
+  const kept = groups.slice(0, last + 1);
+  if (digitCount(kept.join("")) < IBAN_TYPO_MIN_DIGITS) return 0;
+  const consistent = kept.every((group, index) =>
+    index === kept.length - 1 ? kept.length === 1 || group.length <= 4 : group.length === 4,
+  );
+  return consistent ? kept.join(" ").length : 0;
+}
+
+/**
+ * Sustituye cada candidato a IBAN que `measure` acepta (longitud > 0). Un
+ * candidato rechazado se deja intacto y se sigue buscando desde el carácter
+ * siguiente, para no perder un IBAN que la expresión haya absorbido.
+ */
+function redactIbanCandidates(
+  text: string,
+  mark: () => string,
+  measure: (candidate: string) => number,
+): string {
+  const pattern = new RegExp(IBAN.source, IBAN.flags);
+  let output = "";
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const length = measure(match[0]);
+    if (length === 0) {
+      pattern.lastIndex = match.index + 1;
+      continue;
+    }
+    output += `${text.slice(cursor, match.index)}${mark()}`;
+    cursor = match.index + length;
+    pattern.lastIndex = cursor;
+  }
+  return `${output}${text.slice(cursor)}`;
+}
+
+/**
+ * IBAN: primero los que pasan mod-97; después, sobre lo que queda, los que
+ * tienen una errata pero bastantes dígitos para ser una cuenta. Por separado,
+ * para que un IBAN válido no se mezcle con el texto anterior
+ * («para Es12 ES91 …» → «para Es12 [IBAN]»).
+ */
+function redactIbans(text: string, mark: () => string): string {
+  const valid = redactIbanCandidates(text, mark, validIbanPrefixLength);
+  return redactIbanCandidates(valid, mark, mistypedIbanLength);
 }
 
 /** Expresión que encuentra cualquiera de las frases como frase completa sobre texto normalizado. */
@@ -141,7 +262,7 @@ export function createPiiFilter(options: PiiFilterOptions): PiiFilter {
     // tarjeta no acaben como teléfono. Los marcadores no llevan dígitos, así que
     // las pasadas siguientes no los vuelven a tocar.
     let text = input.replace(EMAIL, () => count("email"));
-    text = text.replace(IBAN, () => count("iban"));
+    text = redactIbans(text, () => count("iban"));
     text = text.replace(CARD, (match) => (passesLuhn(match) ? count("card") : match));
     for (const pattern of idDocuments) {
       text = text.replace(pattern, () => count("id_document"));

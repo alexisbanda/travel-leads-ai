@@ -234,7 +234,7 @@ describe("registro de packs de mercado", () => {
         .map((doc) => doc.id);
 
     it("define documentos y frases sensibles", () => {
-      expect(docs.map((doc) => doc.id)).toEqual(["dni", "nie"]);
+      expect(docs.map((doc) => doc.id)).toEqual(["dni", "nie", "pasaporte"]);
       expect(es.piiFilter?.sensitiveTopics.health.length).toBeGreaterThan(0);
       expect(es.piiFilter?.sensitiveTopics.minorsAlone.length).toBeGreaterThan(0);
     });
@@ -245,15 +245,58 @@ describe("registro de packs de mercado", () => {
       ["00000000-t", ["dni"]],
       ["X0000000T", ["nie"]],
       ["y-0000000-t", ["nie"]],
+      ["X-0000000-T", ["nie"]],
+      ["PAA000000", ["pasaporte"]],
+      ["pasaporte paa000000", ["pasaporte"]],
     ])("reconoce %s", (text, expected) => {
       expect(matches(text)).toEqual(expected);
     });
 
-    it.each(["2027-03", "1500-2000", "00000000I", "EJEMPLO-01", "000000000"])(
+    it.each([
+      "2027-03",
+      "1500-2000",
+      "00000000I",
+      "EJEMPLO-01",
+      "000000000",
+      "pedido 20270315 a nombre",
+      "PAA0000000",
+      "PA000000",
+    ])(
       "no reconoce %s",
       (text) => {
         expect(matches(text)).toEqual([]);
       },
     );
+
+    // Criterio: preguntas generales → asistente; datos de salud de una
+    // persona concreta → persona. Ningún término suelto.
+    it("las frases de salud describen a una persona concreta", () => {
+      const health = es.piiFilter?.sensitiveTopics.health ?? [];
+      const retired = [
+        "embarazo",
+        "silla de ruedas",
+        "movilidad reducida",
+        "discapacidad",
+        "quimioterapia",
+        "marcapasos",
+        "diálisis",
+        "epilepsia",
+        "vih",
+      ];
+      for (const term of retired) expect(health).not.toContain(term);
+      for (const phrase of health) expect(phrase.trim()).toContain(" ");
+      expect(health).toEqual(
+        expect.arrayContaining([
+          "voy en silla de ruedas",
+          "va en silla de ruedas",
+          "tengo movilidad reducida",
+          "tengo una discapacidad",
+          "tiene una discapacidad",
+          "llevo marcapasos",
+          "tengo epilepsia",
+          "tengo vih",
+        ]),
+      );
+    });
   });
 });
