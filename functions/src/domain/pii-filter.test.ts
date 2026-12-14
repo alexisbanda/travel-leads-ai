@@ -62,11 +62,24 @@ describe("filtro de PII: datos de contacto", () => {
       expect(filter("cuenta DE89370400440532013000.").text).toBe("cuenta [IBAN].");
     });
 
-    it("deja intacto un candidato que no pasa la validación", () => {
-      const result = filter("Es12 personas");
-      expect(result.text).toBe("Es12 personas");
-      expect(result.redactions).toEqual({});
-      expect(filter("IBAN ES92 2100 0418 4502 0005 1332").redactions.iban).toBeUndefined();
+    it.each(["Es12 personas", "ref AB12 CDEF GHIJ", "vuelo XY12 3456 7890"])(
+      "deja intacto un candidato que no pasa la validación y tiene pocos dígitos: «%s»",
+      (input) => {
+        const result = filter(input);
+        expect(result.text).toBe(input);
+        expect(result.redactions.iban).toBeUndefined();
+      },
+    );
+
+    it.each([
+      ["IBAN ES91 2100 0418 4502 0005 1333 (con errata)", "IBAN [IBAN] (con errata)"],
+      ["IBAN ES9121000418450200051333", "IBAN [IBAN]"],
+      ["ES91 2100 0418 4502 0005 1333 gracias", "[IBAN] gracias"],
+      ["Es12 personas ES91 2100 0418 4502 0005 1333", "Es12 personas [IBAN]"],
+    ])("enmascara un IBAN con errata si tiene 12 dígitos o más: «%s»", (input, expected) => {
+      const result = filter(input);
+      expect(result.text).toBe(expected);
+      expect(result.redactions).toEqual({ iban: 1 });
     });
 
     // «… 1332 gracias» también pasa mod-97 por casualidad (1 de cada 97): se
@@ -80,6 +93,18 @@ describe("filtro de PII: datos de contacto", () => {
       const result = filter("Es12 personas, IBAN ES91 2100 0418 4502 0005 1332");
       expect(result.text).toBe("Es12 personas, IBAN [IBAN]");
       expect(result.redactions).toEqual({ iban: 1 });
+    });
+
+    it("separa un IBAN válido de un candidato solapado sin coma", () => {
+      const result = filter("para Es12 ES91 2100 0418 4502 0005 1332");
+      expect(result.text).toBe("para Es12 [IBAN]");
+      expect(result.redactions).toEqual({ iban: 1 });
+    });
+
+    it("enmascara un IBAN pegado a una palabra", () => {
+      expect(filter("ES9121000418450200051332gracias").text).toBe("[IBAN]");
+      expect(filter("cuentaES9121000418450200051332").text).toBe("cuenta[IBAN]");
+      expect(filter("cuenta:ES9121000418450200051332").text).toBe("cuenta:[IBAN]");
     });
 
     it("cuenta varios IBAN", () => {

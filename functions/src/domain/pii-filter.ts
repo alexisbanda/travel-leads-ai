@@ -5,7 +5,8 @@ import type { MarketPiiFilter } from "@tla/shared";
  * Filtro de datos personales antes de cualquier llamada a un LLM (doc 06,
  * «Filtro de PII»; spec 008).
  *
- * - Enmascara teléfonos, correos, IBAN (con mod-97), tarjetas (con Luhn) y
+ * - Enmascara teléfonos, correos, IBAN (con mod-97, o con errata si tienen
+ *   12 dígitos o más), tarjetas (con Luhn) y
  *   documentos de identidad con marcadores fijos (`[TELEFONO]`, `[EMAIL]`...).
  * - Detecta temas de salud y de menores que viajan sin adultos. Si aparecen,
  *   devuelve `handoff` y el llamador no debe enviar el mensaje al LLM.
@@ -59,12 +60,16 @@ const PHONE_MAX_DIGITS = 15;
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu;
 /**
  * Candidato a IBAN: 2 letras de país, 2 dígitos de control y de 11 a 30
- * caracteres más, con espacios opcionales cada 4. Se confirma con mod-97.
+ * caracteres más, con espacios opcionales cada 4. Se confirma con mod-97. Sin
+ * `\b` inicial, para encontrarlo también pegado a la palabra anterior
+ * («cuentaES91…»).
  */
-const IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/giu;
+const IBAN = /[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b/giu;
 /** IBAN compacto (sin espacios): de 15 a 34 caracteres (ISO 13616). */
 const IBAN_COMPACT = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/u;
 const IBAN_MIN_LENGTH = 15;
+/** Dígitos a partir de los cuales un candidato que no pasa mod-97 se trata como IBAN con errata. */
+const IBAN_TYPO_MIN_DIGITS = 12;
 const ALPHANUMERIC = /[\p{L}\p{N}]/u;
 /** Candidato a tarjeta: de 13 a 19 dígitos con espacios o guiones; se confirma con Luhn. */
 const CARD = /(?<![\p{L}\p{N}])(?:\d[ -]?){12,18}\d(?![\p{L}\p{N}])/gu;
@@ -154,17 +159,40 @@ function validIbanPrefixLength(candidate: string): number {
 }
 
 /**
- * Sustituye los IBAN que pasan mod-97. Un candidato no válido se deja intacto y
- * se sigue buscando desde el carácter siguiente, para no perder un IBAN válido
- * que la expresión haya absorbido.
+ * Longitud del IBAN con errata con el que empieza el candidato, o 0. Un IBAN
+ * que no pasa mod-97 sigue siendo un dato personal si tiene al menos
+ * `IBAN_TYPO_MIN_DIGITS` dígitos. Se enmascara hasta el último grupo con
+ * dígitos (no se come la palabra siguiente) y solo si los grupos son coherentes:
+ * todo junto o separado cada 4 caracteres («Es12 personas …» no lo es).
  */
-function redactIbans(text: string, mark: () => string): string {
+function mistypedIbanLength(candidate: string): number {
+  const groups = candidate.split(" ");
+  let last = groups.length - 1;
+  while (last > 0 && !/\d/u.test(groups[last] ?? "")) last -= 1;
+  const kept = groups.slice(0, last + 1);
+  if (digitCount(kept.join("")) < IBAN_TYPO_MIN_DIGITS) return 0;
+  const consistent = kept.every((group, index) =>
+    index === kept.length - 1 ? kept.length === 1 || group.length <= 4 : group.length === 4,
+  );
+  return consistent ? kept.join(" ").length : 0;
+}
+
+/**
+ * Sustituye cada candidato a IBAN que `measure` acepta (longitud > 0). Un
+ * candidato rechazado se deja intacto y se sigue buscando desde el carácter
+ * siguiente, para no perder un IBAN que la expresión haya absorbido.
+ */
+function redactIbanCandidates(
+  text: string,
+  mark: () => string,
+  measure: (candidate: string) => number,
+): string {
   const pattern = new RegExp(IBAN.source, IBAN.flags);
   let output = "";
   let cursor = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
-    const length = validIbanPrefixLength(match[0]);
+    const length = measure(match[0]);
     if (length === 0) {
       pattern.lastIndex = match.index + 1;
       continue;
@@ -174,6 +202,17 @@ function redactIbans(text: string, mark: () => string): string {
     pattern.lastIndex = cursor;
   }
   return `${output}${text.slice(cursor)}`;
+}
+
+/**
+ * IBAN: primero los que pasan mod-97; después, sobre lo que queda, los que
+ * tienen una errata pero bastantes dígitos para ser una cuenta. Por separado,
+ * para que un IBAN válido no se mezcle con el texto anterior
+ * («para Es12 ES91 …» → «para Es12 [IBAN]»).
+ */
+function redactIbans(text: string, mark: () => string): string {
+  const valid = redactIbanCandidates(text, mark, validIbanPrefixLength);
+  return redactIbanCandidates(valid, mark, mistypedIbanLength);
 }
 
 /** Expresión que encuentra cualquiera de las frases como frase completa sobre texto normalizado. */
