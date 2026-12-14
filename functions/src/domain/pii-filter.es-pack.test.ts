@@ -35,8 +35,11 @@ describe("filtro de PII con el pack es: documentos", () => {
     expect(result.redactions).toEqual({});
   });
 
-  it("IBAN con mod-97 y sin comerse texto", () => {
+  it("IBAN con mod-97 o con errata, sin comerse texto", () => {
     expect(filter("IBAN ES91 2100 0418 4502 0005 1332").text).toBe("IBAN [IBAN]");
+    expect(filter("IBAN ES91 2100 0418 4502 0005 1333 (con errata)").text).toBe(
+      "IBAN [IBAN] (con errata)",
+    );
     expect(filter("Es12 personas").text).toBe("Es12 personas");
     expect(filter("ES91 2100 0418 4502 0005 1332 gracias").text).toBe("[IBAN] gracias");
   });
@@ -48,6 +51,9 @@ describe("filtro de PII con el pack es: salud", () => {
     "¿Hay opciones para alérgicos al marisco?",
     "¿Se puede ir en silla de ruedas por el casco antiguo?",
     "¿Es recomendable viajar durante el embarazo?",
+    "¿Hay restaurantes para celíacos?",
+    "¿El hotel tiene habitaciones adaptadas?",
+    "¿Se puede pedir silla de ruedas en el aeropuerto?",
   ])("una pregunta general no deriva: «%s»", (input) => {
     expect(filter(input).handoff).toBeUndefined();
   });
@@ -58,6 +64,21 @@ describe("filtro de PII con el pack es: salud", () => {
     "Mi padre tiene una discapacidad",
     "Estoy embarazada de cinco meses",
     "Llevo marcapasos, ¿puedo volar?",
+    "Mi hijo es alérgico al marisco",
+    "Mi hija tiene alergia a los frutos secos",
+    "Mi madre está en silla de ruedas",
+    "Necesito silla de ruedas en el aeropuerto",
+    "Mi padre tiene marcapasos",
+    "Tengo marcapasos",
+    "Mi padre está en diálisis",
+    "Mi madre está en quimioterapia",
+    "Mi hijo tiene discapacidad intelectual",
+    "Tengo un 65% de discapacidad",
+    "Estoy de 5 meses de embarazo",
+    "Mi mujer es diabética",
+    "Mi hijo es celíaco",
+    "Mi madre está enferma",
+    "Soy epiléptico",
   ])("los datos de salud de una persona concreta derivan: «%s»", (input) => {
     expect(filter(input).handoff).toEqual({ reason: "sensitive_topic", topics: ["health"] });
   });
