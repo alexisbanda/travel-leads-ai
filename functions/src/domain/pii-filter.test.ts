@@ -1,6 +1,12 @@
 import type { MarketPiiFilter } from "@tla/shared";
 import { describe, expect, it } from "vitest";
-import { createPiiFilter, normalizeForMatch, passesLuhn, PII_PLACEHOLDERS } from "./pii-filter.js";
+import {
+  createPiiFilter,
+  normalizeForMatch,
+  passesIbanCheck,
+  passesLuhn,
+  PII_PLACEHOLDERS,
+} from "./pii-filter.js";
 
 // Región y datos ficticios de prueba: el motor nunca fija la región ni los
 // formatos de documento; los recibe de la configuración resuelta.
@@ -43,9 +49,44 @@ describe("filtro de PII: datos de contacto", () => {
     expect(result.redactions).toEqual({ email: 2 });
   });
 
-  it("sustituye IBAN con y sin espacios", () => {
-    expect(filter("IBAN ZZ00 1234 5678 9012 3456 7890").text).toBe("IBAN [IBAN]");
-    expect(filter("cuenta zz0012345678901234567890").text).toBe("cuenta [IBAN]");
+  // IBAN de ejemplo de la documentación del estándar, no cuentas reales.
+  describe("IBAN con dígito de control (mod-97)", () => {
+    it("sustituye un IBAN válido con espacios", () => {
+      const result = filter("IBAN ES91 2100 0418 4502 0005 1332");
+      expect(result.text).toBe("IBAN [IBAN]");
+      expect(result.redactions).toEqual({ iban: 1 });
+    });
+
+    it("sustituye un IBAN válido sin espacios y en minúsculas", () => {
+      expect(filter("cuenta gb82west12345698765432").text).toBe("cuenta [IBAN]");
+      expect(filter("cuenta DE89370400440532013000.").text).toBe("cuenta [IBAN].");
+    });
+
+    it("deja intacto un candidato que no pasa la validación", () => {
+      const result = filter("Es12 personas");
+      expect(result.text).toBe("Es12 personas");
+      expect(result.redactions).toEqual({});
+      expect(filter("IBAN ES92 2100 0418 4502 0005 1332").redactions.iban).toBeUndefined();
+    });
+
+    // «… 1332 gracias» también pasa mod-97 por casualidad (1 de cada 97): se
+    // queda el prefijo válido más corto si lo que sobra no lleva dígitos.
+    it("no se come la palabra que sigue a un IBAN válido", () => {
+      expect(filter("ES91 2100 0418 4502 0005 1332 gracias").text).toBe("[IBAN] gracias");
+      expect(filter("GB82 WEST 1234 5698 7654 32 y saludos").text).toBe("[IBAN] y saludos");
+    });
+
+    it("encuentra un IBAN válido tras un candidato que no lo es", () => {
+      const result = filter("Es12 personas, IBAN ES91 2100 0418 4502 0005 1332");
+      expect(result.text).toBe("Es12 personas, IBAN [IBAN]");
+      expect(result.redactions).toEqual({ iban: 1 });
+    });
+
+    it("cuenta varios IBAN", () => {
+      const result = filter("ES9121000418450200051332 y GB82WEST12345698765432");
+      expect(result.text).toBe("[IBAN] y [IBAN]");
+      expect(result.redactions).toEqual({ iban: 2 });
+    });
   });
 
   it("sustituye tarjetas que pasan Luhn y deja otras secuencias largas a las demás reglas", () => {
@@ -117,6 +158,16 @@ describe("filtro de PII: temas sensibles", () => {
 describe("utilidades", () => {
   it("normalizeForMatch quita tildes, mayúsculas y espacios de más", () => {
     expect(normalizeForMatch("  Menor  NO acompañado ")).toBe("menor no acompanado");
+  });
+
+  it("passesIbanCheck", () => {
+    expect(passesIbanCheck("ES91 2100 0418 4502 0005 1332")).toBe(true);
+    expect(passesIbanCheck("gb82 west 1234 5698 7654 32")).toBe(true);
+    expect(passesIbanCheck("DE89370400440532013000")).toBe(true);
+    expect(passesIbanCheck("ES91 2100 0418 4502 0005 1333")).toBe(false);
+    expect(passesIbanCheck("GB82 WEST")).toBe(false);
+    expect(passesIbanCheck("Es12 personas")).toBe(false);
+    expect(passesIbanCheck("")).toBe(false);
   });
 
   it("passesLuhn", () => {
