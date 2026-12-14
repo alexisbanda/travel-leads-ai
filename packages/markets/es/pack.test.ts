@@ -221,4 +221,39 @@ describe("registro de packs de mercado", () => {
       expect(pack.country).toBe(country);
     }
   });
+
+  describe("piiFilter", () => {
+    const docs = es.piiFilter?.idDocumentPatterns ?? [];
+    const matches = (text: string): string[] =>
+      docs
+        .filter((doc) =>
+          new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${doc.pattern})(?![\p{L}\p{N}])`, "iu").test(
+            text,
+          ),
+        )
+        .map((doc) => doc.id);
+
+    it("define documentos y frases sensibles", () => {
+      expect(docs.map((doc) => doc.id)).toEqual(["dni", "nie"]);
+      expect(es.piiFilter?.sensitiveTopics.health.length).toBeGreaterThan(0);
+      expect(es.piiFilter?.sensitiveTopics.minorsAlone.length).toBeGreaterThan(0);
+    });
+
+    // Documentos ficticios (todo ceros), solo para probar el formato.
+    it.each([
+      ["00000000T", ["dni"]],
+      ["00000000-t", ["dni"]],
+      ["X0000000T", ["nie"]],
+      ["y-0000000-t", ["nie"]],
+    ])("reconoce %s", (text, expected) => {
+      expect(matches(text)).toEqual(expected);
+    });
+
+    it.each(["2027-03", "1500-2000", "00000000I", "EJEMPLO-01", "000000000"])(
+      "no reconoce %s",
+      (text) => {
+        expect(matches(text)).toEqual([]);
+      },
+    );
+  });
 });

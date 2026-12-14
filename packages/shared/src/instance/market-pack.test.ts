@@ -253,4 +253,34 @@ describe("MarketPack", () => {
     expect(result.success).toBe(false);
     expect(issuePaths(result)).toContain(path);
   });
+
+  it("acepta piiFilter con documentos y frases sensibles", () => {
+    const pack = withValue(validPack, "piiFilter", {
+      idDocumentPatterns: [{ id: "doc-prueba", pattern: String.raw`\d{8}[A-Z]` }],
+      sensitiveTopics: { health: ["frase de salud (ficticia)"], minorsAlone: ["frase de menores"] },
+    });
+    expect(issuePaths(MarketPack.safeParse(pack))).toEqual([]);
+  });
+
+  it.each([
+    ["piiFilter.idDocumentPatterns.0.pattern", "(sin cerrar"],
+    ["piiFilter.idDocumentPatterns.0.id", "No Kebab"],
+    ["piiFilter.sensitiveTopics.health", []],
+    ["piiFilter.sensitiveTopics.minorsAlone", ["repetida", "repetida"]],
+    [
+      "piiFilter.idDocumentPatterns",
+      [
+        { id: "doc", pattern: "a" },
+        { id: "doc", pattern: "b" },
+      ],
+    ],
+  ])("rechaza %s = %j", (path, value) => {
+    const base = withValue(validPack, "piiFilter", {
+      idDocumentPatterns: [{ id: "doc", pattern: "a" }],
+      sensitiveTopics: { health: ["x"], minorsAlone: ["y"] },
+    });
+    const result = MarketPack.safeParse(withValue(base, path, value));
+    expect(result.success).toBe(false);
+    expect(issuePaths(result).some((issue) => issue.startsWith(path))).toBe(true);
+  });
 });

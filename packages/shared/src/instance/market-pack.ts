@@ -221,6 +221,75 @@ export const MarketContentGuardrails = z
   });
 export type MarketContentGuardrails = z.infer<typeof MarketContentGuardrails>;
 
+/** Expresión regular escrita como texto; debe compilar con el flag `u`. */
+const RegexSource = NonEmptyText.superRefine((source, ctx) => {
+  try {
+    new RegExp(source, "u");
+  } catch {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `expresión regular inválida: ${source}` });
+  }
+});
+
+/** Formato de un documento de identidad del mercado (p. ej. el documento nacional). */
+export const MarketIdDocumentPattern = z
+  .object({
+    /** Identificador corto del documento, en kebab-case (solo para métricas). */
+    id: KebabSlug,
+    /**
+     * Expresión regular del documento, sin anclas ni flags. Se busca sin
+     * distinguir mayúsculas y como palabra completa.
+     */
+    pattern: RegexSource,
+  })
+  .strict();
+export type MarketIdDocumentPattern = z.infer<typeof MarketIdDocumentPattern>;
+
+/** Frases que delatan un tema sensible, en el idioma del mercado. */
+const SensitivePhrases = z
+  .array(NonEmptyText)
+  .min(1, { message: "indica al menos una frase" })
+  .superRefine((phrases, ctx) => {
+    for (const phrase of duplicates(phrases)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `frase repetida: ${phrase}` });
+    }
+  });
+
+/**
+ * Filtro de datos personales antes de cualquier llamada a un LLM (doc 06,
+ * «Filtro de PII»). El motor enmascara por sí solo teléfonos, correos, IBAN y
+ * tarjetas; aquí va lo que depende del país y del idioma del mercado:
+ *
+ * - `idDocumentPatterns`: formatos de documentos de identidad del mercado.
+ * - `sensitiveTopics`: frases, en el idioma del mercado, que delatan datos de
+ *   salud (`health`) o menores que viajan sin adultos (`minorsAlone`). Se
+ *   comparan sin mayúsculas ni tildes y como frase completa. Si aparecen, el
+ *   mensaje no se envía al LLM y se deriva a una persona.
+ *
+ * Opcional en el esquema; los agentes que hablan con viajeros se niegan a
+ * ejecutarse si el pack no lo define. No es una clave bloqueable.
+ */
+export const MarketPiiFilter = z
+  .object({
+    idDocumentPatterns: z.array(MarketIdDocumentPattern),
+    sensitiveTopics: z
+      .object({
+        health: SensitivePhrases,
+        minorsAlone: SensitivePhrases,
+      })
+      .strict(),
+  })
+  .strict()
+  .superRefine((filter, ctx) => {
+    for (const id of duplicates(filter.idDocumentPatterns.map((doc) => doc.id))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["idDocumentPatterns"],
+        message: `documento repetido: ${id}`,
+      });
+    }
+  });
+export type MarketPiiFilter = z.infer<typeof MarketPiiFilter>;
+
 /**
  * Claves del pack de mercado que se pueden declarar como bloqueadas: la
  * instancia no puede sobrescribirlas al resolver la configuración.
@@ -287,6 +356,12 @@ export const MarketPack = z
      * instancia no tiene campo para sobrescribirlo.
      */
     contentGuardrails: MarketContentGuardrails.optional(),
+    /**
+     * Filtro de datos personales antes de los LLM. Opcional en el esquema; los
+     * agentes que hablan con viajeros se niegan a ejecutarse si el pack no lo
+     * define. No es una clave bloqueable.
+     */
+    piiFilter: MarketPiiFilter.optional(),
     /** Claves que la instancia no puede sobrescribir. */
     locked: z.array(MarketPackLockableKey),
   })
