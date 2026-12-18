@@ -7,7 +7,16 @@
 | **Desarrollo** (código, docs, copys, research) | Claude Pro (Claude Code) y Gemini Pro (Gemini CLI) | Suscripciones del equipo                                  |
 | **Producción** (agentes que hablan con leads)  | API de Claude y API de Gemini                      | Pago por uso, **facturación aparte** de las suscripciones |
 
-Opción a valorar para producción: consumir Claude y Gemini a través de **Vertex AI** en la región de la instancia. Así la facturación, la región de los datos y los permisos (IAM) quedan en el mismo proyecto de Google Cloud. Ver ADR pendiente.
+### Claude en producción: Vertex AI
+
+En producción, Claude se consume a través de **Vertex AI** desde el proyecto de Google Cloud de la instancia (ADR 0010). Así la facturación, la región de los datos y los permisos (IAM) quedan en el mismo proyecto.
+
+- La ubicación del endpoint y el modelo salen del pack de mercado (`marketPack.ai.vertexLocation` y `marketPack.ai.model`, doc 11); el código no escribe región, proyecto ni modelo. `instance:validate` rechaza una ubicación incompatible con `dataRegions` (regla `vertex-location`).
+- El cliente (`functions/src/integrations/anthropic-vertex.ts`) se autentica con la cuenta de servicio de las funciones, sin claves de API, y toma el proyecto del runtime.
+- Ante un `refusal`, un `5xx`, un `429` o un fallo de red hace un único reintento; si vuelve a fallar lanza `LlmUnavailableError`, que el llamador convierte en `503`. Los demás `4xx` no se reintentan.
+- Registra modelo, ubicación, tokens (entrada, salida y caché), `stop_reason`, intentos y duración; nunca el texto de los mensajes, del system prompt ni de la respuesta.
+
+La API de Anthropic directa queda para usos fuera de producción con datos ficticios (generador de landings, evals). Gemini en Vertex AI queda fuera de este cliente.
 
 ## Agente 1 · Calificación (WhatsApp)
 
