@@ -55,6 +55,7 @@ const pack = MarketPack.parse({
   },
   priceDisclaimer: "Precio de prueba",
   agentTone: "Tono de prueba",
+  ai: { vertexLocation: "zz-north1", model: "modelo-de-prueba" },
   landingUi: {
     aiImageLabel: "Etiqueta IA (ficticio)",
     draftNotice: "Borrador (ficticio)",
@@ -175,7 +176,7 @@ describe("findLockedOverrides", () => {
   });
 
   it("no puede haber sobrescrituras de las claves sin campo en la instancia", () => {
-    for (const field of ["aiDisclosure", "legalTexts", "priceDisclaimer", "agentTone"]) {
+    for (const field of ["aiDisclosure", "legalTexts", "priceDisclaimer", "agentTone", "ai"]) {
       const extra = withValue(conforming, `market.${field}`, "otro valor");
       expect(InstanceConfig.safeParse(extra).success).toBe(false);
     }

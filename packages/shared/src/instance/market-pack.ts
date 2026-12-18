@@ -291,6 +291,28 @@ export const MarketPiiFilter = z
 export type MarketPiiFilter = z.infer<typeof MarketPiiFilter>;
 
 /**
+ * Acceso a Claude en producción (ADR 0010): Vertex AI desde el proyecto de la
+ * instancia, con la ubicación y el modelo que fija el pack de mercado.
+ */
+export const MarketAi = z
+  .object({
+    /**
+     * Ubicación del endpoint de Claude en Vertex AI: `eu` o `us` (endpoints
+     * multirregionales) o una región de Google Cloud. La regla cruzada
+     * `vertex-location` exige que sea compatible con `dataRegions`; `global`
+     * nunca es válida, porque no garantiza dónde se procesan los datos.
+     */
+    vertexLocation: z.string().min(1),
+    /**
+     * ID del modelo de Claude en Vertex AI. Provisional hasta que las evals lo
+     * fijen (ADR 0010); el código del motor nunca lo escribe.
+     */
+    model: z.string().min(1),
+  })
+  .strict();
+export type MarketAi = z.infer<typeof MarketAi>;
+
+/**
  * Claves del pack de mercado que se pueden declarar como bloqueadas: la
  * instancia no puede sobrescribirlas al resolver la configuración.
  */
@@ -309,6 +331,7 @@ export const MarketPackLockableKey = z.enum([
   "legalTexts",
   "priceDisclaimer",
   "agentTone",
+  "ai",
 ]);
 export type MarketPackLockableKey = z.infer<typeof MarketPackLockableKey>;
 
@@ -347,6 +370,8 @@ export const MarketPack = z
     priceDisclaimer: NonEmptyText,
     /** Descripción del tono del agente para los prompts. */
     agentTone: NonEmptyText,
+    /** Ubicación de Vertex AI y modelo de Claude para los agentes (ADR 0010). */
+    ai: MarketAi,
     /** Textos de interfaz de la plantilla de landings. */
     landingUi: MarketLandingUi,
     /**

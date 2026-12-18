@@ -103,6 +103,12 @@ export const es: MarketPack = MarketPack.parse({
     "Español de España (es-ES), tuteo cercano y profesional, sin jerga ni exceso de formalidad. " +
     "Mensajes breves (2–4 frases) y una sola pregunta por mensaje. Sin emojis salvo que el " +
     "viajero los use primero.",
+  // Endpoint multirregional de la UE: Claude se procesa dentro de la UE, igual
+  // que dataRegions (ADR 0010). El modelo es provisional: lo fija la eval (#110).
+  ai: {
+    vertexLocation: "eu",
+    model: "claude-sonnet-5-5",
+  },
   landingUi: {
     aiImageLabel: "Imagen generada con IA",
     draftNotice: "Versión de prueba: esta página aún no es definitiva y puede cambiar.",
@@ -284,5 +290,6 @@ export const es: MarketPack = MarketPack.parse({
     "aiDisclosure",
     "legalTexts",
     "priceDisclaimer",
+    "ai",
   ],
 });

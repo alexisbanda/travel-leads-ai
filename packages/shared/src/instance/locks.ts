@@ -61,7 +61,7 @@ function marketField(key: "locale" | "currency" | "timezone" | "phoneDefaultRegi
  *
  * Las claves sin campo equivalente en `InstanceConfig` (`legalRegime`,
  * `internationalTransferWithoutAdequacy`, `aiDisclosure`, `legalTexts`,
- * `priceDisclaimer`, `agentTone`) no se pueden sobrescribir desde
+ * `priceDisclaimer`, `agentTone`, `ai`) no se pueden sobrescribir desde
  * `instance.yaml`: el esquema es estricto y rechaza campos desconocidos. Por
  * eso no tienen comprobación aquí. `compliance.internationalTransfer` no se
  * compara con `internationalTransferWithoutAdequacy`, porque depende de la

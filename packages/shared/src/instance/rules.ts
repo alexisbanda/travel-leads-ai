@@ -13,13 +13,17 @@ export const RuleId = z.enum([
   "international-transfer",
   "ai-disclosure",
   "legal-texts-draft",
+  "vertex-location",
 ]);
 export type RuleId = z.infer<typeof RuleId>;
 
 /** Incumplimiento de una regla cruzada. */
 export interface RuleIssue {
   rule: RuleId;
-  /** Ruta con puntos del campo de la instancia afectado. */
+  /**
+   * Ruta con puntos del campo afectado: de la instancia o, en
+   * `vertex-location`, del pack de mercado (`ai.vertexLocation`).
+   */
   path: string;
   message: string;
 }
@@ -149,6 +153,49 @@ function dataRegion(instance: InstanceConfig, market: MarketPack): RuleIssue[] {
   return issues;
 }
 
+/**
+ * Endpoints multirregionales de Claude en Vertex AI y el prefijo que deben
+ * compartir todas las regiones de datos del mercado para poder usarlos.
+ */
+const VERTEX_MULTI_REGIONS: Readonly<Record<string, string>> = {
+  eu: "europe-",
+  us: "us-",
+};
+
+/**
+ * `true` si la ubicación de Vertex AI mantiene el procesamiento dentro de las
+ * regiones de datos del mercado: es una de ellas, o es `eu`/`us` y todas las
+ * regiones de datos están en esa multirregión. `global` nunca es válida.
+ */
+export function isVertexLocationAllowed(location: string, dataRegions: readonly string[]): boolean {
+  if (location === "global") return false;
+  if (dataRegions.includes(location)) return true;
+  if (!Object.hasOwn(VERTEX_MULTI_REGIONS, location)) return false;
+  const prefix = VERTEX_MULTI_REGIONS[location] ?? "";
+  return dataRegions.length > 0 && dataRegions.every((region) => region.startsWith(prefix));
+}
+
+/**
+ * Valida el pack de mercado, no la instancia: la instancia no tiene bloque
+ * `ai`, así que `locked-override` nunca informa de este campo y cada problema
+ * da un solo issue.
+ */
+function vertexLocation(market: MarketPack): RuleIssue[] {
+  const location = looseMarket(market).ai?.vertexLocation;
+  if (typeof location === "string" && isVertexLocationAllowed(location, market.dataRegions)) {
+    return [];
+  }
+  const actual =
+    typeof location === "string" && location !== "" ? `trae ${location}` : "no trae ubicación";
+  return [
+    issue(
+      "vertex-location",
+      "ai.vertexLocation",
+      `${marketLabel(market)} exige que ai.vertexLocation sea una de sus regiones de datos (${market.dataRegions.join(", ")}) o el endpoint multirregional que las contiene todas; global nunca es válida (el pack ${market.country} ${actual})`,
+    ),
+  ];
+}
+
 function lockedOverride(instance: InstanceConfig, market: MarketPack): RuleIssue[] {
   return findLockedOverrides(market, instance)
     .filter((override) => !KEYS_CHECKED_BY_DATA_REGION.has(override.key))
@@ -232,6 +279,7 @@ export function validateInstanceRules(instance: InstanceConfig, packs: InstanceP
     }
     issues.push(...aiDisclosure(instance, market));
     issues.push(...legalTextsDraft(instance, market));
+    issues.push(...vertexLocation(market));
   }
   return issues;
 }
