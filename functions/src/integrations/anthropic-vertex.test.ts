@@ -159,7 +159,8 @@ describe("createAnthropicVertexClient", () => {
   });
 
   it("con dos fallos de red lanza LlmUnavailableError de tipo network", async () => {
-    const network = () => Object.assign(new Error("connection reset"), { name: "APIConnectionError" });
+    const network = () =>
+      Object.assign(new Error("connection reset"), { name: "APIConnectionError" });
     const { client, bodies } = setup([network(), network()]);
     const error = await unavailable(client.createMessage(PARAMS));
     expect(error).toMatchObject({ kind: "network", code: "llm_unavailable_network" });

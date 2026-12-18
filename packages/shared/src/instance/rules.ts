@@ -167,10 +167,7 @@ const VERTEX_MULTI_REGIONS: Readonly<Record<string, string>> = {
  * regiones de datos del mercado: es una de ellas, o es `eu`/`us` y todas las
  * regiones de datos están en esa multirregión. `global` nunca es válida.
  */
-export function isVertexLocationAllowed(
-  location: string,
-  dataRegions: readonly string[],
-): boolean {
+export function isVertexLocationAllowed(location: string, dataRegions: readonly string[]): boolean {
   if (location === "global") return false;
   if (dataRegions.includes(location)) return true;
   if (!Object.hasOwn(VERTEX_MULTI_REGIONS, location)) return false;
@@ -189,9 +186,7 @@ function vertexLocation(market: MarketPack): RuleIssue[] {
     return [];
   }
   const actual =
-    typeof location === "string" && location !== ""
-      ? `trae ${location}`
-      : "no trae ubicación";
+    typeof location === "string" && location !== "" ? `trae ${location}` : "no trae ubicación";
   return [
     issue(
       "vertex-location",

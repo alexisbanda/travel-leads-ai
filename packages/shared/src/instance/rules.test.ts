@@ -275,6 +275,7 @@ describe("validateInstanceRules", () => {
     // Regiones con forma de Google Cloud construidas aquí para no escribirlas literales.
     const eu = (zone: string) => `europe-${zone}`;
     const us = (zone: string) => `us-${zone}`;
+    const asia = (zone: string) => `asia-${zone}`;
 
     it.each([
       ["eu", [eu("aa1"), eu("bb2")], true],
@@ -284,7 +285,7 @@ describe("validateInstanceRules", () => {
       ["eu", [us("aa1")], false],
       ["global", [eu("aa1")], false],
       ["global", ["global"], false],
-      ["asia", ["asia-aa1"], false],
+      ["asia", [asia("aa1")], false],
       ["toString", ["zz-north1"], false],
     ])("%s con %j: %s", (location, regions, allowed) => {
       expect(isVertexLocationAllowed(location, regions)).toBe(allowed);
