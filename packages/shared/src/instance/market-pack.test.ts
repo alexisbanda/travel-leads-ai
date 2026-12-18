@@ -51,6 +51,7 @@ const validPack = {
   },
   priceDisclaimer: "Precios orientativos (texto ficticio).",
   agentTone: "Cercano (texto ficticio).",
+  ai: { vertexLocation: "area-zone1", model: "modelo-ficticio" },
   landingUi: {
     aiImageLabel: "Etiqueta IA (ficticio)",
     draftNotice: "Borrador (ficticio)",
@@ -111,9 +112,20 @@ describe("MarketPack", () => {
     ["legalTexts.version", ""],
     ["locked", ["dataRegions", "dataRegions"]],
     ["businessHours.end", "08:00"],
+    ["ai.vertexLocation", ""],
+    ["ai.model", ""],
   ])("rechaza un %s inválido", (path, value) => {
     const result = MarketPack.safeParse(withValue(validPack, path, value));
     expect(issuePaths(result)).toEqual([path]);
+  });
+
+  it("exige el bloque ai, estricto y bloqueable", () => {
+    const { ai: _ai, ...rest } = validPack;
+    expect(issuePaths(MarketPack.safeParse(rest))).toContain("ai");
+    const extra = withValue(validPack, "ai.apiKey", "valor ficticio");
+    expect(MarketPack.safeParse(extra).success).toBe(false);
+    const locked = withValue(validPack, "locked", ["ai"]);
+    expect(issuePaths(MarketPack.safeParse(locked))).toEqual([]);
   });
 
   it("exige el bloque landingUi", () => {

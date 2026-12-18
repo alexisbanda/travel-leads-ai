@@ -5,7 +5,12 @@ import { parse } from "yaml";
 import { DestinationPack } from "./destination-pack.js";
 import { InstanceConfig } from "./instance-config.js";
 import { MarketPack } from "./market-pack.js";
-import { RuleId, validateInstanceRules, type InstancePacks } from "./rules.js";
+import {
+  isVertexLocationAllowed,
+  RuleId,
+  validateInstanceRules,
+  type InstancePacks,
+} from "./rules.js";
 
 // Utilidades de test (duplicadas en cada archivo de test para no publicarlas en el build).
 /** Valor de una lista de `Intl.supportedValuesOf`, para no escribir valores reales. */
@@ -55,6 +60,7 @@ const market = MarketPack.parse({
   },
   priceDisclaimer: "Precio de prueba",
   agentTone: "Tono de prueba",
+  ai: { vertexLocation: "zz-north1", model: "modelo-de-prueba" },
   landingUi: {
     aiImageLabel: "Etiqueta IA (ficticio)",
     draftNotice: "Borrador (ficticio)",
@@ -161,6 +167,7 @@ describe("validateInstanceRules", () => {
       "international-transfer",
       "ai-disclosure",
       "legal-texts-draft",
+      "vertex-location",
     ]);
   });
 
@@ -239,6 +246,64 @@ describe("validateInstanceRules", () => {
     expect(issues[0]).toMatchObject({
       rule: "locked-override",
       path: "compliance.dataRetentionMonths",
+    });
+  });
+
+  describe("vertex-location", () => {
+    function withAi(vertexLocation: string, dataRegions = market.dataRegions): MarketPack {
+      return { ...market, dataRegions, ai: { ...market.ai, vertexLocation } };
+    }
+
+    it("acepta una región de datos del pack", () => {
+      expect(rules(conforming, { market: withAi("zz-south2"), destination })).toEqual([]);
+    });
+
+    it("rechaza global con un mensaje que nombra el campo", () => {
+      const issues = validateInstanceRules(conforming, { market: withAi("global"), destination });
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({ rule: "vertex-location", path: "ai.vertexLocation" });
+      expect(issues[0]?.message).toContain("ai.vertexLocation");
+      expect(issues[0]?.message).toContain("trae global");
+    });
+
+    it("rechaza una región fuera de dataRegions", () => {
+      expect(rules(conforming, { market: withAi("zz-east3"), destination })).toEqual([
+        "vertex-location ai.vertexLocation",
+      ]);
+    });
+
+    // Regiones con forma de Google Cloud construidas aquí para no escribirlas literales.
+    const eu = (zone: string) => `europe-${zone}`;
+    const us = (zone: string) => `us-${zone}`;
+
+    it.each([
+      ["eu", [eu("aa1"), eu("bb2")], true],
+      ["eu", [eu("aa1"), us("aa1")], false],
+      ["us", [us("aa1"), us("bb2")], true],
+      ["us", [eu("aa1")], false],
+      ["eu", [us("aa1")], false],
+      ["global", [eu("aa1")], false],
+      ["global", ["global"], false],
+      ["asia", ["asia-aa1"], false],
+      ["toString", ["zz-north1"], false],
+    ])("%s con %j: %s", (location, regions, allowed) => {
+      expect(isVertexLocationAllowed(location, regions)).toBe(allowed);
+      const issues = rules(conforming, { market: withAi(location, regions), destination });
+      expect(issues.includes("vertex-location ai.vertexLocation")).toBe(!allowed);
+    });
+
+    it("informa si el pack no trae el bloque ai", () => {
+      const noAi = { ...market, ai: undefined } as unknown as MarketPack;
+      expect(rules(conforming, { market: noAi, destination })).toEqual([
+        "vertex-location ai.vertexLocation",
+      ]);
+    });
+
+    it("con ai bloqueado da un solo issue (sin locked-override)", () => {
+      const locked = { ...withAi("global"), locked: [...market.locked, "ai" as const] };
+      expect(rules(conforming, { market: locked, destination })).toEqual([
+        "vertex-location ai.vertexLocation",
+      ]);
     });
   });
 

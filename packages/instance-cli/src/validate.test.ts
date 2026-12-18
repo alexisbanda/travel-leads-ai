@@ -137,6 +137,17 @@ describe("instance:validate --dir con packs reales", () => {
     expect(run(["--dir", dir], registry).code).toBe(1);
   });
 
+  it("rechaza un pack de mercado con ai.vertexLocation global", () => {
+    const globalAi: MarketPack = { ...es, ai: { ...es.ai, vertexLocation: "global" } };
+    const registry: PackRegistry = { ...defaultPackRegistry, market: () => globalAi };
+    const dir = copyWith({});
+    expect(rulesOf(dir, registry)).toEqual(["vertex-location ai.vertexLocation"]);
+    const result = run(["--dir", dir], registry);
+    expect(result.code).toBe(1);
+    const line = result.stdout.find((l) => l.startsWith("  [vertex-location] ai.vertexLocation:"));
+    expect(line).toContain("trae global");
+  });
+
   it.each(["pilot", "active"])(
     "falla en %s con los textos legales del pack en draft (criterio 5)",
     (status) => {

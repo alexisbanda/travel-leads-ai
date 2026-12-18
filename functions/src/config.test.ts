@@ -59,6 +59,7 @@ function syntheticConfig(): ResolvedInstanceConfig {
     },
     priceDisclaimer: "Precio de prueba",
     agentTone: "Tono de prueba",
+    ai: { vertexLocation: REGION, model: "modelo-de-prueba" },
     landingUi: {
       aiImageLabel: "Etiqueta IA (ficticio)",
       draftNotice: "Borrador (ficticio)",

@@ -88,6 +88,7 @@ export const BASE_RESOLVED_INSTANCE: ResolvedInstanceConfig = {
   },
   marketPack: {
     agentTone: "Tono de ejemplo.",
+    ai: { vertexLocation: "eu", model: "modelo-de-ejemplo" },
     landingUi: {
       aiImageLabel: "Etiqueta IA (ficticio)",
       draftNotice: "Borrador (ficticio)",

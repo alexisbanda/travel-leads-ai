@@ -60,6 +60,7 @@ const market = MarketPack.parse({
   },
   priceDisclaimer: "Precio de prueba",
   agentTone: "Tono de prueba",
+  ai: { vertexLocation: "zz-north1", model: "modelo-de-prueba" },
   landingUi: {
     aiImageLabel: "Etiqueta IA (ficticio)",
     draftNotice: "Borrador (ficticio)",
